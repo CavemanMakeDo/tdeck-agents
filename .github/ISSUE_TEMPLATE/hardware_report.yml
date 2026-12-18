@@ -1,0 +1,41 @@
+name: 📟 Hardware report
+description: Tell me how tdeck-agents runs on your deck, good or bad. Original T-Deck reports especially welcome.
+title: "hardware: "
+labels: ["hardware", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! "It all works" is a useful report too. Please **remove Wi-Fi passwords, tokens and keys** from anything you paste.
+  - type: dropdown
+    id: board
+    attributes:
+      label: Board
+      options: [T-Deck Plus, T-Deck (original), Something else]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version
+      description: Shown on the boot screen, or `show` over USB serial.
+      placeholder: "0.1.0"
+    validations: { required: true }
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What worked?
+      options:
+        - label: Web flasher installed it
+        - label: Wi-Fi from the web flasher (Improv)
+        - label: Found the relay over mDNS
+        - label: Pairing
+        - label: Typing and replies
+        - label: Push-to-talk (holding the trackball)
+        - label: Spoken replies through the speaker
+        - label: Screen sleep and brightness
+        - label: SD card
+  - type: textarea
+    id: notes
+    attributes:
+      label: What didn't, and anything else
+      description: Odd behaviour, battery life, serial output from `show` or `mic`.
