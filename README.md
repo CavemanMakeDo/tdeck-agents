@@ -50,6 +50,9 @@ computer on the same 2.4 GHz Wi-Fi to run the relay, and a chat model somewhere 
    tdeck-agents run          # or `tdeck-agents service` for a systemd user service
    ```
 
+   > Before the first PyPI release, install straight from GitHub:
+   > `pipx install "tdeck-agents[all] @ git+https://github.com/CavemanMakeDo/tdeck-agents#subdirectory=relay"`
+
 2. **Flash the deck** from **<https://cavemanmakedo.github.io/tdeck-agents/>** in Chrome or Edge.
    Plug the T-Deck in, switch it on, click Install, then enter your Wi-Fi when the page asks.
    This replaces Meshtastic or whatever else was on it.

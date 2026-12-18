@@ -10,6 +10,9 @@ pipx install "tdeck-agents[all]"     # [all] = Wyoming speech-to-text + mDNS dis
 tdeck-agents setup
 ```
 
+Not on PyPI yet? Install from GitHub:
+`pipx install "tdeck-agents[all] @ git+https://github.com/CavemanMakeDo/tdeck-agents#subdirectory=relay"`
+
 The wizard asks for:
 
 1. **Agents**: a name, a colour and where the model runs (Ollama, LM Studio, llama.cpp, OpenAI or any
