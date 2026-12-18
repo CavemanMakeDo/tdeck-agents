@@ -57,7 +57,7 @@ jobs:
           cp -r flasher/. site/
           cp "dist/tdeck-agents-$VERSION-merged.bin" site/firmware/tdeck-agents.bin
           sed -i "s/__VERSION__/$VERSION/g" site/manifest.json site/index.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
       - uses: actions/upload-artifact@v4
