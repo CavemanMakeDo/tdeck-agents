@@ -28,14 +28,14 @@ jobs:
           git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki
           find wiki -maxdepth 1 -name '*.md' -delete   # pages, _Sidebar and _Footer are all regenerated
           declare -A title=( [README]=Home [quick-start]=Quick-Start [backends]=Backends
-                             [using-the-deck]=Using-the-Deck [architecture]=Architecture [troubleshooting]=Troubleshooting
+                             [using-the-deck]=Using-the-Deck [architecture]=Architecture [customizing]=Customizing-the-Relay [troubleshooting]=Troubleshooting
                              [building]=Building-from-Source [roadmap]=Roadmap )
           for f in docs/*.md; do
             base=$(basename "$f" .md)
             page=${title[$base]:-$base}
             sed -E -e 's#\]\(README\.md\)#](Home)#g' \
                    -e 's#\]\(quick-start\.md\)#](Quick-Start)#g' -e 's#\]\(backends\.md\)#](Backends)#g' \
-                   -e 's#\]\(using-the-deck\.md\)#](Using-the-Deck)#g' -e 's#\]\(architecture\.md\)#](Architecture)#g' -e 's#\]\(troubleshooting\.md\)#](Troubleshooting)#g' \
+                   -e 's#\]\(using-the-deck\.md\)#](Using-the-Deck)#g' -e 's#\]\(architecture\.md(\#[^)]*)?\)#](Architecture\1)#g' -e 's#\]\(customizing\.md\)#](Customizing-the-Relay)#g' -e 's#\]\(troubleshooting\.md\)#](Troubleshooting)#g' \
                    -e 's#\]\(building\.md(\#[^)]*)?\)#](Building-from-Source\1)#g' -e 's#\]\(roadmap\.md\)#](Roadmap)#g' \
                    -e "s#\]\(\.\./([^)]*)\)#](https://github.com/${GITHUB_REPOSITORY}/blob/main/\1)#g" \
                    -e "s#\]\(images/#](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/docs/images/#g" \
@@ -48,6 +48,7 @@ jobs:
           - [Quick start](Quick-Start)
           - [Backends](Backends)
           - [Using the deck](Using-the-Deck)
+          - [Customizing the relay](Customizing-the-Relay)
           - [Architecture](Architecture)
           - [Troubleshooting](Troubleshooting)
           - [Building from source](Building-from-Source)

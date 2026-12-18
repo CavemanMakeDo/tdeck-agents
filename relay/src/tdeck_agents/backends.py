@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
+import importlib.util
 import io
 import json
+import os
 import re
+import shutil
+import subprocess
 import urllib.error
 import urllib.request
 import uuid
@@ -33,9 +38,55 @@ def _request(url, body, headers, timeout, method="POST"):
 
 
 # ---------------------------------------------------------------- chat
+_HANDLERS: dict = {}
+
+
+def load_handler(spec: str):
+    """ "path/to/file.py:func" or "package.module:func" -> the function (cached)."""
+    if spec in _HANDLERS:
+        return _HANDLERS[spec]
+    where, _, name = spec.rpartition(":")
+    if not where or not name:
+        raise BackendError(f"chat.handler {spec!r}: use 'file.py:function' or 'module:function'")
+    try:
+        if where.endswith(".py"):
+            path = os.path.expanduser(where)
+            mod_spec = importlib.util.spec_from_file_location(f"tdeck_agents_handler_{len(_HANDLERS)}", path)
+            if mod_spec is None or mod_spec.loader is None:
+                raise BackendError(f"chat.handler: can't load {path}")
+            mod = importlib.util.module_from_spec(mod_spec)
+            mod_spec.loader.exec_module(mod)
+        else:
+            mod = importlib.import_module(where)
+        fn = getattr(mod, name)
+    except BackendError:
+        raise
+    except Exception as exc:  # a broken handler file must not take the relay down
+        raise BackendError(f"chat.handler {spec!r}: {type(exc).__name__}: {exc}") from exc
+    if not callable(fn):
+        raise BackendError(f"chat.handler {spec!r}: {name} is not a function")
+    _HANDLERS[spec] = fn
+    return fn
+
+
 def chat(agent: Agent, history: list, text: str, session: str) -> str:
-    """OpenAI-compatible /v1/chat/completions. history: [{"role", "content"}, ...] (oldest first)."""
+    """OpenAI-compatible /v1/chat/completions, or your own Python function (chat.handler).
+    history: [{"role", "content"}, ...] (oldest first)."""
     c = agent.chat
+    if c.handler:
+        fn = load_handler(c.handler)
+        context = {
+            "agent": agent.id,
+            "name": agent.name,
+            "history": list(history),
+            "session": session,
+            "system_prompt": agent.system_prompt,
+        }
+        try:
+            reply = fn(text, context)
+        except Exception as exc:
+            raise BackendError(f"{agent.name}'s handler failed: {type(exc).__name__}: {exc}") from exc
+        return re.sub(r"<think>.*?</think>", "", str(reply or ""), flags=re.S).strip()
     msgs = []
     if agent.system_prompt:
         msgs.append({"role": "system", "content": agent.system_prompt})
@@ -156,4 +207,45 @@ def speak(tts: Tts, text: str, voice: str = "") -> bytes:
     audio = _request(tts.url, json.dumps(body).encode(), headers, 120)
     if not audio or audio[:1] == b"{":
         raise BackendError(f"TTS returned no audio: {audio[:200]!r}")
-    return audio
+    return louder(audio) if tts.boost else audio
+
+
+# Tuned on Kokoro speech for the T-Deck's tiny speaker: cut the bass it can't play (less distortion,
+# more headroom), compress, and limit at -3 dBFS so the MP3 never clips. About 2 dB louder overall.
+DECK_FILTER = (
+    "highpass=f=170,"
+    "acompressor=threshold=-26dB:ratio=5:attack=2:release=70:makeup=12,"
+    "alimiter=limit=0.71:attack=1:release=30:level=false"
+)
+
+
+def louder(mp3: bytes) -> bytes:
+    """Re-master speech for the deck with ffmpeg; returns the input unchanged if ffmpeg isn't there or fails."""
+    if not shutil.which("ffmpeg"):
+        return mp3
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "mp3",
+        "-i",
+        "pipe:0",
+        "-af",
+        DECK_FILTER,
+        "-ac",
+        "1",
+        "-ar",
+        "24000",
+        "-b:a",
+        "64k",
+        "-f",
+        "mp3",
+        "pipe:1",
+    ]
+    try:
+        out = subprocess.run(cmd, input=mp3, capture_output=True, timeout=60, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return mp3  # louder is nice, but a reply that plays at all is nicer
+    return out or mp3

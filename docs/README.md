@@ -8,6 +8,7 @@ Everything past the [README](../README.md). These pages are mirrored to the
 | [Quick start](quick-start.md) | Relay, flashing and pairing, start to finish |
 | [Backends](backends.md) | Recipes: Ollama, LM Studio, llama.cpp, vLLM, OpenAI, agent APIs, Whisper, Kokoro |
 | [Using the deck](using-the-deck.md) | Controls, settings, commands, the SD card |
+| [Customizing the relay](customizing.md) | Python agents, your own relay, and the safety notes that go with them |
 | [Architecture](architecture.md) | How the pieces fit: the relay API, pairing, speech, the firmware |
 | [Troubleshooting](troubleshooting.md) | Symptoms and fixes, including the weird ones |
 | [Building from source](building.md) | PlatformIO, flashing over USB, serial commands, screenshots |

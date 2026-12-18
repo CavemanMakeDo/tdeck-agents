@@ -68,7 +68,7 @@ names are demo names; yours come from your config.
   *Off*, *Voice msgs* (speaks only when you spoke) or *Always*.
 - **Talk by name.** "Nova, what's the weather?" goes to Nova and switches to her tab.
 - **A proper settings screen:** volume, voice replies, message chime, brightness, screen sleep,
-  keyboard backlight, routing, new conversation, relay address, re-pairing and Wi-Fi.
+  routing, new conversation, relay address, re-pairing and Wi-Fi.
 - **Slash commands** for keyboard people: `/new`, `/mute`, `/talk`, `/vol 12`, `/wifi`, `/settings`.
 - **Storm Noir dark theme.** Rounded bubbles, an accent bar in the agent's colour, Wi-Fi and battery
   in the corner. It looks like a tiny sci-fi prop, which is the correct way for a gadget to look.
@@ -252,6 +252,16 @@ agents:
       session_header: X-Hermes-Session-Id
 ```
 
+**Your own Python as an agent:** point `chat.handler` at a function and that tab answers from
+your code: scripts, APIs, Home Assistant, whatever. It runs with the relay's permissions, so read the
+warnings in [Customizing the relay](docs/customizing.md) first.
+
+```yaml
+agents:
+  - name: House
+    chat: { handler: "~/.config/tdeck-agents/house_agent.py:reply" }   # def reply(message, context) -> str
+```
+
 More recipes (llama.cpp, vLLM, OpenAI speech, Home Assistant's Whisper add-on) are on the
 [Backends](docs/backends.md) page.
 
@@ -273,9 +283,13 @@ More recipes (llama.cpp, vLLM, OpenAI speech, Home Assistant's Whisper add-on) a
 | Message chime | Plays the agent's chime when a text-only reply lands |
 | Brightness | 1 to 16 |
 | Screen sleep | 30 s · 1 min · 5 min · Never |
-| Keyboard light | Off · Low · High |
+| Keyboard light | **Alt+B** on the keyboard toggles it (see below) |
 | Talk to | This tab · By name ("Atlas, ...") |
 | New conversation · Relay address · Pair again · Change Wi-Fi | Exactly what they say |
+
+**About the keyboard light:** the T-Deck's keyboard has its own little chip, and the firmware LilyGO
+ships on it ignores brightness commands from the main board. On my T-Deck Plus and original T-Deck,
+**Alt+B** is the only switch, so that's what Settings tells you.
 
 The full tour, including the SD card layout and the USB serial commands, is in
 [Using the deck](docs/using-the-deck.md).

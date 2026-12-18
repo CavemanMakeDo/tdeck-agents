@@ -26,6 +26,11 @@ agents:                # 1 to 6; each one is a tab on the deck
       model: gpt-4o-mini
       api_key_env: OPENAI_API_KEY   # read the key from the environment, not this file
 
+  # Your own Python as an agent: reply(message, context) -> str. It runs as the relay, with its files,
+  # network and keys, so only load code you wrote or have read. See docs/customizing.md.
+  # - name: House
+  #   chat: { handler: "~/.config/tdeck-agents/house_agent.py:reply" }
+
   # A backend that keeps its own conversation (e.g. a Hermes agent API): send only the new message,
   # plus a session header the backend uses to find the conversation.
   # - name: Hermes
@@ -51,3 +56,4 @@ tts:                   # spoken replies: openai | none
   model: kokoro
   voice: af_heart
   max_chars: 900
+  boost: true          # re-master speech for the deck's tiny speaker (needs ffmpeg; skipped without it)

@@ -22,7 +22,8 @@ class ConfigError(ValueError):
 
 @dataclass
 class Chat:
-    url: str
+    url: str = ""  # an OpenAI-compatible /v1/chat/completions, or leave empty and use handler
+    handler: str = ""  # your own Python: "path/to/agent.py:reply" or "package.module:reply" (runs as the relay!)
     model: str = ""
     api_key: str = ""  # literal key, or leave empty and use api_key_env
     api_key_env: str = ""
@@ -73,6 +74,7 @@ class Tts:
     api_key: str = ""
     api_key_env: str = ""
     max_chars: int = 900
+    boost: bool = True  # re-master speech for the deck's small speaker with ffmpeg (skipped without it)
 
     def key(self) -> str:
         return self.api_key or (os.environ.get(self.api_key_env, "") if self.api_key_env else "")
@@ -111,8 +113,8 @@ def parse(doc: dict, path: Path | None = None) -> Config:
     agents, seen = [], set()
     for i, a in enumerate(agents_raw):
         a = _take(Agent, a, f"agents[{i}]")
-        if "chat" not in a or not (a["chat"] or {}).get("url"):
-            raise ConfigError(f"agents[{i}]: chat.url is required")
+        if "chat" not in a or not ((a["chat"] or {}).get("url") or (a["chat"] or {}).get("handler")):
+            raise ConfigError(f"agents[{i}]: chat.url (or chat.handler) is required")
         chat = Chat(**_take(Chat, a.pop("chat"), f"agents[{i}].chat"))
         aid = str(a.get("id") or a.get("name", "")).strip().lower().replace(" ", "-")
         if not ID_RE.match(aid):
