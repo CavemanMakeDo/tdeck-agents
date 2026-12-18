@@ -581,7 +581,8 @@ static void IRAM_ATTR onRight() { tbRight++; }
 
 static void serialCommands();
 
-static String promptLine(const String &title, const String &hint, bool secret) {
+// wifi: a Wi-Fi prompt, which gives way when the web flasher sends Wi-Fi over Improv.
+static String promptLine(const String &title, const String &hint, bool secret, bool wifi = false) {
   String v;
   for (;;) {
     String shown = secret ? String(v.length() ? "" : "") : v;
@@ -591,7 +592,7 @@ static String promptLine(const String &title, const String &hint, bool secret) {
     char k = 0;
     while (!(k = readKey())) {
       serialCommands();  // the web flasher can send Wi-Fi (Improv) while this waits
-      if (improvDone || demoMode) return "";
+      if ((wifi && improvDone) || demoMode) return "";
       delay(20);
     }
     if (k == '\r' || k == '\n') return v;
@@ -605,9 +606,9 @@ static String promptLine(const String &title, const String &hint, bool secret) {
 
 static void wifiSetup() {
   improvDone = false;
-  String s1 = promptLine("Wi-Fi name", "type it, or set it from the web flasher", false);
+  String s1 = promptLine("Wi-Fi name", "type it, or set it from the web flasher", false, true);
   if (improvDone || demoMode) return;
-  String p1 = promptLine("Wi-Fi password", "type it, then Enter", true);
+  String p1 = promptLine("Wi-Fi password", "type it, then Enter", true, true);
   if (improvDone || demoMode) return;
   ssid = s1;
   pass = p1;
@@ -933,7 +934,7 @@ static void pollTask(void *) {
     if (relay.isEmpty() && found.isEmpty()) {
       found = discoverRelay();
       if (found.isEmpty()) {
-        setStatus("No relay found: start `tdeck-agents run`, or set its address in Settings");
+        setStatus("No relay found. Press Enter, then Relay address");
         delay(5000);
         continue;
       }
@@ -1468,7 +1469,7 @@ static void settingsAdjust(int dir) {
   }
 }
 
-static String promptLine(const String &title, const String &hint, bool secret);
+static String promptLine(const String &title, const String &hint, bool secret, bool wifi);
 
 static void settingsPress() {
   if (selRow == 8) {
