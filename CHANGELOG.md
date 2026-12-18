@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/CavemanMakeDo/tdeck-agents/compare/v0.1.0...v0.1.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **firmware:** let Settings prompts take typing after web-flasher Wi-Fi ([#15](https://github.com/CavemanMakeDo/tdeck-agents/issues/15)) ([91bdb73](https://github.com/CavemanMakeDo/tdeck-agents/commit/91bdb73d7e9429ab1dce336ea77d58d4222ae824))
+
 ## 0.1.0 (2026-12-18)
 
 
