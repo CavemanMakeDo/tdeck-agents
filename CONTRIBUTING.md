@@ -121,7 +121,7 @@ a PR; edits made directly in the wiki get overwritten.
 ## Releases (maintainer notes)
 
 release-please keeps a release PR open (`chore(main): release x.y.z`) that collects merged changes.
-Merging it tags the release, builds the firmware, attaches `tdeck-agents.bin` and the relay wheel,
+Merging it tags the release, builds the firmware, attaches the firmware images and the relay package,
 and redeploys the web flasher on GitHub Pages. PRs opened by GitHub Actions don't trigger CI on their
 own, so the release PR gets merged by the maintainer once `main` is green.
 
