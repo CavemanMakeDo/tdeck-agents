@@ -1,15 +1,17 @@
 # tdeck-agents docs
 
-These pages are also published to the [wiki](https://github.com/CavemanMakeDo/tdeck-agents/wiki).
+Everything past the [README](../README.md). These pages are mirrored to the
+[wiki](https://github.com/CavemanMakeDo/tdeck-agents/wiki) on every merge, so edit them here, in a PR.
 
 | Page | What's in it |
 |---|---|
 | [Quick start](quick-start.md) | Relay, flashing and pairing, start to finish |
-| [Backends](backends.md) | Recipes: Ollama, LM Studio, llama.cpp, OpenAI, agent APIs, Whisper, Kokoro |
+| [Backends](backends.md) | Recipes: Ollama, LM Studio, llama.cpp, vLLM, OpenAI, agent APIs, Whisper, Kokoro |
 | [Using the deck](using-the-deck.md) | Controls, settings, commands, the SD card |
-| [Troubleshooting](troubleshooting.md) | Symptoms and fixes |
-| [Building from source](building.md) | PlatformIO, flashing over USB, serial commands |
-| [Roadmap](roadmap.md) | What's next |
+| [Architecture](architecture.md) | How the pieces fit: the relay API, pairing, speech, the firmware |
+| [Troubleshooting](troubleshooting.md) | Symptoms and fixes, including the weird ones |
+| [Building from source](building.md) | PlatformIO, flashing over USB, serial commands, screenshots |
+| [Roadmap](roadmap.md) | What's next, and where to pitch ideas |
 
 ```mermaid
 flowchart TD
@@ -20,4 +22,6 @@ flowchart TD
   E --> F[Deck finds the relay over mDNS]
   F --> G[tdeck-agents pair CODE]
   G --> H[Chat and talk]
+  F -. different VLAN .-> I[Settings → Relay address]
+  I --> G
 ```

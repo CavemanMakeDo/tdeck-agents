@@ -1,13 +1,28 @@
 # Roadmap
 
-Ideas, roughly in order. Vote or pitch in on [Discussions](https://github.com/CavemanMakeDo/tdeck-agents/discussions).
+Roughly in order. Nothing here has a date, because this is a one-man shop and the man has a day job.
+Vote with a :+1: or pitch something new in
+[Ideas](https://github.com/CavemanMakeDo/tdeck-agents/discussions/categories/ideas).
 
-- [ ] More themes (selectable from the relay config and on the deck)
-- [ ] Battery warning and charging indicator
+**Next up**
+
+- [ ] More themes, chosen from the relay config or on the deck (Storm Noir stays the default)
+- [ ] Battery warnings and a charging indicator
 - [ ] Replay the last spoken reply
+
+**After that**
+
+- [ ] Notifications pushed to the deck (Home Assistant, webhooks): your agents can start the conversation
+- [ ] Hands-free wake word on the relay side
+- [ ] Offline message queue on the SD card
 - [ ] Touchscreen scrolling
-- [ ] Notifications pushed to the deck (Home Assistant, webhooks)
-- [ ] Wake word on the relay side for hands-free use
-- [ ] Offline message queue stored on the SD card
 - [ ] Per-agent avatars
-- [ ] Docker image on GHCR
+- [ ] A Docker image on GHCR
+- [ ] PyPI releases (`pipx install tdeck-agents`)
+
+**Done**
+
+- [x] Chat with up to six agents, push-to-talk, spoken replies with per-agent chimes
+- [x] Browser flashing with Wi-Fi setup over Improv
+- [x] mDNS discovery and code pairing with revocable tokens
+- [x] Setup wizard and `doctor` on the relay

@@ -28,16 +28,17 @@ jobs:
           git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki
           find wiki -maxdepth 1 -name '*.md' -delete
           declare -A title=( [README]=Home [quick-start]=Quick-Start [backends]=Backends
-                             [using-the-deck]=Using-the-Deck [troubleshooting]=Troubleshooting
+                             [using-the-deck]=Using-the-Deck [architecture]=Architecture [troubleshooting]=Troubleshooting
                              [building]=Building-from-Source [roadmap]=Roadmap )
           for f in docs/*.md; do
             base=$(basename "$f" .md)
             page=${title[$base]:-$base}
             sed -E -e 's#\]\(README\.md\)#](Home)#g' \
                    -e 's#\]\(quick-start\.md\)#](Quick-Start)#g' -e 's#\]\(backends\.md\)#](Backends)#g' \
-                   -e 's#\]\(using-the-deck\.md\)#](Using-the-Deck)#g' -e 's#\]\(troubleshooting\.md\)#](Troubleshooting)#g' \
-                   -e 's#\]\(building\.md\)#](Building-from-Source)#g' -e 's#\]\(roadmap\.md\)#](Roadmap)#g' \
+                   -e 's#\]\(using-the-deck\.md\)#](Using-the-Deck)#g' -e 's#\]\(architecture\.md\)#](Architecture)#g' -e 's#\]\(troubleshooting\.md\)#](Troubleshooting)#g' \
+                   -e 's#\]\(building\.md(\#[^)]*)?\)#](Building-from-Source\1)#g' -e 's#\]\(roadmap\.md\)#](Roadmap)#g' \
                    -e "s#\]\(\.\./([^)]*)\)#](https://github.com/${GITHUB_REPOSITORY}/blob/main/\1)#g" \
+                   -e "s#\]\(images/#](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/docs/images/#g" \
                    "$f" > "wiki/$page.md"
           done
           cd wiki
