@@ -1,0 +1,50 @@
+name: 🐛 Bug report
+description: Something on the deck or the relay broke or behaved wrong.
+title: "bug: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! Please **remove API keys, tokens and Wi-Fi passwords** from anything you paste.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where is the problem?
+      options: [Deck firmware, Relay, Web flasher, Setup wizard, Docs]
+    validations: { required: true }
+  - type: dropdown
+    id: hardware
+    attributes:
+      label: Hardware
+      options: [T-Deck Plus, T-Deck (original), Not hardware related]
+    validations: { required: true }
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "Firmware version (shown on the boot screen) and `tdeck-agents --version`."
+      placeholder: "firmware 0.1.0, relay 0.1.0"
+    validations: { required: true }
+  - type: input
+    id: backends
+    attributes:
+      label: Backends
+      description: "Chat, speech-to-text and text-to-speech you use."
+      placeholder: "Ollama llama3.2, Wyoming faster-whisper, Kokoro-FastAPI"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ...\n3. ..."
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`tdeck-agents run -v` output, `tdeck-agents doctor`, or the deck's USB serial output (`show`)."
+      render: text

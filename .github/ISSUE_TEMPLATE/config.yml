@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Questions and setup help (Discussions)
+    url: https://github.com/CavemanMakeDo/tdeck-agents/discussions/categories/q-a
+    about: Getting your relay, models or deck working. Show-and-tell and ideas live there too.
+  - name: 📖 Wiki
+    url: https://github.com/CavemanMakeDo/tdeck-agents/wiki
+    about: Quick start, backend recipes (Ollama, LM Studio, OpenAI, Whisper, Kokoro), troubleshooting.
+  - name: 🔒 Security problem
+    url: https://github.com/CavemanMakeDo/tdeck-agents/security/advisories/new
+    about: Report it privately, not as a public issue.

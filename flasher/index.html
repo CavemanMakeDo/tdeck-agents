@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tdeck-agents: flash your T-Deck</title>
+<meta name="description" content="Turn a LilyGO T-Deck into a pocket chat and push-to-talk client for your own AI agents.">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --bg: #07090D; --bg2: #0D1117; --card: rgba(17,22,31,.78); --text: #E6F0FA; --text2: #9AA4B2;
+    --dim: #5B6573; --cyan: #5EC8FF; --violet: #A78BFA; --green: #9BE15D; --red: #FF6B5B;
+    --line: rgba(94,200,255,.13);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(1100px 520px at 12% -8%, rgba(94,200,255,.20), transparent 60%),
+      radial-gradient(900px 480px at 105% 2%, rgba(167,139,250,.13), transparent 62%),
+      linear-gradient(180deg, #07090D 0%, #0A0F16 55%, #06080B 100%) fixed;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 22px 80px; }
+  h1 { margin: 0; font-size: 2.4rem; letter-spacing: -.02em; color: var(--cyan); }
+  .tag { color: var(--text2); margin: 6px 0 34px; font-size: 1.1rem; }
+  .dots span { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
+  .card {
+    background: linear-gradient(160deg, rgba(24,30,42,.82), rgba(12,16,23,.82));
+    border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; margin: 18px 0;
+    box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 12px 40px rgba(0,0,0,.55);
+  }
+  .card h2 { margin: 0 0 8px; font-size: 1.1rem; color: var(--violet); }
+  .step { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+          background: rgba(94,200,255,.14); color: var(--cyan); font-weight: 700; margin-right: 8px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+        overflow-x: auto; color: var(--text); margin: 10px 0 0; }
+  code { color: var(--cyan); }
+  .muted { color: var(--text2); }
+  .warn { color: var(--red); }
+  esp-web-install-button button[slot="activate"] {
+    background: var(--cyan); color: #0B0E13; border: 0; border-radius: 999px; padding: 12px 26px;
+    font: 600 1rem system-ui, sans-serif; cursor: pointer; box-shadow: 0 6px 24px rgba(94,200,255,.35);
+  }
+  a { color: var(--cyan); }
+  footer { color: var(--dim); font-size: .9rem; margin-top: 40px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="dots"><span style="background:#5EC8FF"></span><span style="background:#9BE15D"></span><span style="background:#A78BFA"></span></div>
+  <h1>tdeck-agents</h1>
+  <p class="tag">Chat and talk to your own AI agents from a LilyGO T-Deck. Version __VERSION__.</p>
+
+  <div class="card">
+    <h2><span class="step">1</span>Start the relay</h2>
+    <p class="muted">On a computer on the same network as the deck (it talks to your models, speech-to-text and voices):</p>
+    <pre>pipx install "tdeck-agents[all]"
+tdeck-agents setup
+tdeck-agents run</pre>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">2</span>Flash the deck</h2>
+    <p class="muted">Plug the T-Deck in over USB-C, switch it on, and press Install (Chrome or Edge on a desktop).
+      This replaces whatever firmware is on it, Meshtastic included.</p>
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate">Install tdeck-agents</button>
+      <span slot="unsupported" class="warn">Your browser can't flash devices: use Chrome or Edge on a desktop.</span>
+      <span slot="not-allowed" class="warn">Open this page over HTTPS to flash.</span>
+    </esp-web-install-button>
+    <p class="muted">Not detected? Hold the trackball down while you switch the deck on, then try again.
+      After flashing, the page asks for your Wi-Fi (2.4 GHz).</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">3</span>Pair it</h2>
+    <p class="muted">The deck finds the relay on its own and shows a 6-digit code. Approve it on the relay:</p>
+    <pre>tdeck-agents pair 123456</pre>
+  </div>
+
+  <div class="card">
+    <h2>Using it</h2>
+    <p class="muted">Roll the trackball left and right to pick an agent and up and down to scroll. Hold it to talk.
+      Type and press Enter to send; press Enter on an empty line for Settings.</p>
+  </div>
+
+  <footer>
+    <a href="https://github.com/CavemanMakeDo/tdeck-agents">Source, docs and issues on GitHub</a> ·
+    GPL-3.0 · not affiliated with LilyGO
+  </footer>
+</main>
+</body>
+</html>

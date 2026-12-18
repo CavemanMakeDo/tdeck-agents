@@ -1,0 +1,43 @@
+# Using the deck
+
+## Controls
+
+| Do this | To |
+|---|---|
+| Trackball left or right | Switch agents (tabs at the top; a red dot means an unread reply) |
+| Trackball up or down | Scroll |
+| Hold the trackball | Talk; release to send (up to 20 seconds) |
+| Tap the trackball | Stop speech |
+| Type, then Enter | Send |
+| Enter on an empty line | Settings |
+
+While you talk, the input bar shows a red dot, the time and a live level meter. While an agent works,
+a "thinking" bubble pulses in its colour.
+
+## Settings
+
+| Setting | Values |
+|---|---|
+| Volume | 0 to 21 (plays a chime as you change it) |
+| Voice replies | Off · Voice msgs (only when you talked) · Always |
+| Message chime | Plays the agent's chime when a reply arrives without speech |
+| Brightness | 1 to 16 |
+| Screen sleep | 30 s · 1 min · 5 min · Never (the first press only wakes it; replies wake it too) |
+| Keyboard light | Off · Low · High |
+| Talk to | This tab · By name ("Nova, what's the weather?" goes to Nova and switches tabs) |
+| New conversation | Starts the current agent fresh |
+| Relay address | Blank = find it over mDNS |
+| Pair again | Asks for a new pairing code |
+| Change Wi-Fi | Restarts into Wi-Fi setup |
+
+Settings are kept on the deck across restarts.
+
+## Commands
+
+`/new` new conversation · `/mute` voice replies off · `/talk` voice replies always ·
+`/vol 0-21` · `/wifi` · `/settings`.
+
+## The SD card
+
+Spoken replies are saved to `/tdeck-agents/audio/` and chimes to `/tdeck-agents/sounds/`. Without
+a card, the deck still chats; replies are text only.

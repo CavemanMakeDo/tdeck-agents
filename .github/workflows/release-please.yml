@@ -1,0 +1,98 @@
+# Release Please: version bumps, CHANGELOG and GitHub Releases from Conventional Commits.
+#
+#   merge a PR to main        -> release-please opens/updates the release PR
+#   merge the release PR      -> tag vX.Y.Z + GitHub Release, then (below, chained in this workflow
+#                                because a Release made by GITHUB_TOKEN doesn't fire `release:`):
+#                                firmware + relay attached to the Release, the web flasher published
+#                                to GitHub Pages, and the relay to PyPI if vars.PYPI_PUBLISH == 'true'.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install platformio "esptool>=5" build
+      - run: pio run -d firmware -e tdeck
+      - run: bash firmware/scripts/merge-bin.sh "dist/tdeck-agents-$VERSION-merged.bin"
+      - run: cp firmware/.pio/build/tdeck/firmware.bin "dist/tdeck-agents-$VERSION-app.bin"
+      - run: python -m build relay --outdir dist
+      - name: Attach to the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" dist/* --clobber
+      - name: Web flasher site
+        run: |
+          mkdir -p site/firmware
+          cp -r flasher/. site/
+          cp "dist/tdeck-agents-$VERSION-merged.bin" site/firmware/tdeck-agents.bin
+          sed -i "s/__VERSION__/$VERSION/g" site/manifest.json site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-dist
+          path: dist/*.whl
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  pypi:
+    needs: [release-please, build]
+    if: vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # PyPI trusted publishing: no token stored in the repo
+    environment:
+      name: pypi
+      url: https://pypi.org/p/tdeck-agents
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build && python -m build relay --outdir dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

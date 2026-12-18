@@ -1,0 +1,25 @@
+name: pr-title
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Conventional Commit title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PATTERN='^(feat|fix|docs|chore|refactor|ci|test|perf|build|revert)(\([a-z0-9_-]+\))?!?: [a-z0-9].*[^.]$'
+          if [[ ! "$PR_TITLE" =~ $PATTERN ]]; then
+            echo "Use a Conventional Commit title, e.g. 'feat(firmware): add a battery warning' (lowercase start, no final period)." >&2
+            exit 1
+          fi
