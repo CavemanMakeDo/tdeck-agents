@@ -1,4 +1,5 @@
 """Per-agent chimes as small WAV files: rising before an agent speaks, falling after."""
+
 from __future__ import annotations
 
 import io
@@ -8,12 +9,12 @@ import wave
 RATE = 16000
 # A few pleasant three-note chords (Hz), one per agent slot, used when the config sets none.
 DEFAULT_NOTES = [
-    [523.25, 659.25, 783.99],   # C major
-    [440.00, 554.37, 659.25],   # A major
-    [587.33, 739.99, 880.00],   # D major
-    [392.00, 493.88, 587.33],   # G major
-    [349.23, 440.00, 523.25],   # F major
-    [659.25, 830.61, 987.77],   # E major
+    [523.25, 659.25, 783.99],  # C major
+    [440.00, 554.37, 659.25],  # A major
+    [587.33, 739.99, 880.00],  # D major
+    [392.00, 493.88, 587.33],  # G major
+    [349.23, 440.00, 523.25],  # F major
+    [659.25, 830.61, 987.77],  # E major
 ]
 
 

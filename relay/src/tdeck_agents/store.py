@@ -1,4 +1,5 @@
 """Relay state: message history, conversations, paired devices and pairing codes."""
+
 from __future__ import annotations
 
 import json
@@ -8,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-PAIR_TTL = 600          # a pairing code is good for 10 minutes
+PAIR_TTL = 600  # a pairing code is good for 10 minutes
 MAX_PENDING = 3
 KEEP_EVENTS = 2000
 
@@ -35,7 +36,7 @@ class Store:
         self.seq = self.events[-1]["seq"] if self.events else 0
         self.convs = self._load("conversations.json", {})
         self.devices = self._load("devices.json", {})
-        self.pending = {}   # pair_id -> {code, device, expires, token}
+        self.pending = {}  # pair_id -> {code, device, expires, token}
         self.admin_token = self._admin_token()
 
     # ---------------------------------------------------------------- files
@@ -99,8 +100,9 @@ class Store:
     def remember(self, agent, user_text, reply, keep=40):
         with self.cond:
             c = self.convs[agent]
-            c["messages"] = (c["messages"] + [{"role": "user", "content": user_text},
-                                              {"role": "assistant", "content": reply}])[-keep:]
+            c["messages"] = (
+                c["messages"] + [{"role": "user", "content": user_text}, {"role": "assistant", "content": reply}]
+            )[-keep:]
             c["last"] = time.time()
             self._save("conversations.json", self.convs)
 
@@ -119,8 +121,12 @@ class Store:
                 return None
             pair_id = secrets.token_urlsafe(16)
             code = f"{secrets.randbelow(1000000):06d}"
-            self.pending[pair_id] = {"code": code, "device": device[:40] or "t-deck",
-                                     "expires": now + PAIR_TTL, "token": None}
+            self.pending[pair_id] = {
+                "code": code,
+                "device": device[:40] or "t-deck",
+                "expires": now + PAIR_TTL,
+                "token": None,
+            }
             return pair_id, code
 
     def approve(self, code, name=""):
@@ -145,7 +151,7 @@ class Store:
                 return {"status": "expired"}
             if p["token"]:
                 token = p["token"]
-                del self.pending[pair_id]   # the token is handed over exactly once
+                del self.pending[pair_id]  # the token is handed over exactly once
                 return {"status": "approved", "token": token}
             return {"status": "pending"}
 

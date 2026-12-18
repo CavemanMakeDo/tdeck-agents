@@ -1,4 +1,5 @@
 """Chat, speech-to-text and text-to-speech over the APIs most local AI tools already speak."""
+
 from __future__ import annotations
 
 import asyncio
@@ -39,7 +40,7 @@ def chat(agent: Agent, history: list, text: str, session: str) -> str:
     if agent.system_prompt:
         msgs.append({"role": "system", "content": agent.system_prompt})
     if c.send_history:
-        msgs += history[-max(0, agent.history):]
+        msgs += history[-max(0, agent.history) :]
     msgs.append({"role": "user", "content": text})
     body = {"messages": msgs, "stream": False}
     if c.model:
@@ -83,8 +84,12 @@ def transcribe(stt: Stt, pcm: bytes) -> str:
     for name, value in (("model", stt.model), ("language", stt.language), ("response_format", "json")):
         if value:
             parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
-    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\n'
-                 "Content-Type: audio/wav\r\n\r\n".encode() + pcm_to_wav(pcm) + b"\r\n")
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\n'
+        "Content-Type: audio/wav\r\n\r\n".encode()
+        + pcm_to_wav(pcm)
+        + b"\r\n"
+    )
     parts.append(f"--{boundary}--\r\n".encode())
     headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
     if stt.key():
@@ -106,7 +111,7 @@ async def _wyoming(stt: Stt, pcm: bytes) -> str:
             await client.write_event(AudioStart(rate=RATE, width=2, channels=1).event())
             step = RATE * 2 // 5  # 200 ms chunks
             for i in range(0, len(pcm), step):
-                await client.write_event(AudioChunk(rate=RATE, width=2, channels=1, audio=pcm[i:i + step]).event())
+                await client.write_event(AudioChunk(rate=RATE, width=2, channels=1, audio=pcm[i : i + step]).event())
             await client.write_event(AudioStop().event())
             while True:
                 ev = await asyncio.wait_for(client.read_event(), timeout=60)

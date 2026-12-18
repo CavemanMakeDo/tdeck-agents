@@ -1,12 +1,13 @@
 """tdeck-agents: setup wizard, relay server and device pairing.
 
-  tdeck-agents setup              interactive: pick backends, add agents, test, write the config
-  tdeck-agents run                start the relay
-  tdeck-agents pair 123456        approve the deck showing that code
-  tdeck-agents devices            list paired decks       tdeck-agents revoke <name>
-  tdeck-agents doctor             check the config and every backend it points at
-  tdeck-agents service            install a systemd user service (Linux)
+tdeck-agents setup              interactive: pick backends, add agents, test, write the config
+tdeck-agents run                start the relay
+tdeck-agents pair 123456        approve the deck showing that code
+tdeck-agents devices            list paired decks       tdeck-agents revoke <name>
+tdeck-agents doctor             check the config and every backend it points at
+tdeck-agents service            install a systemd user service (Linux)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,8 +26,15 @@ import yaml
 
 from . import __version__, backends, config
 
-C = {"cyan": "\033[38;2;94;200;255m", "violet": "\033[38;2;167;139;250m", "green": "\033[38;2;155;225;93m",
-     "red": "\033[38;2;255;107;91m", "dim": "\033[38;2;154;164;178m", "bold": "\033[1m", "off": "\033[0m"}
+C = {
+    "cyan": "\033[38;2;94;200;255m",
+    "violet": "\033[38;2;167;139;250m",
+    "green": "\033[38;2;155;225;93m",
+    "red": "\033[38;2;255;107;91m",
+    "dim": "\033[38;2;154;164;178m",
+    "bold": "\033[1m",
+    "off": "\033[0m",
+}
 if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
     C = {k: "" for k in C}
 
@@ -75,10 +83,12 @@ def yes(prompt, default=True):
 
 
 def banner():
-    say(textwrap.dedent(f"""
-      {C['cyan']}{C['bold']}tdeck-agents{C['off']} {C['dim']}{__version__}{C['off']}
-      {C['dim']}chat and talk to your AI agents from a LilyGO T-Deck{C['off']}
-    """))
+    say(
+        textwrap.dedent(f"""
+      {C["cyan"]}{C["bold"]}tdeck-agents{C["off"]} {C["dim"]}{__version__}{C["off"]}
+      {C["dim"]}chat and talk to your AI agents from a LilyGO T-Deck{C["off"]}
+    """)
+    )
 
 
 # ---------------------------------------------------------------- probes
@@ -163,27 +173,50 @@ def cmd_setup(args):
             break
 
     say("\n2. Voice in (push-to-talk on the deck)", "violet")
-    i = choose("Speech-to-text", ["Wyoming faster-whisper (Home Assistant's Whisper add-on or container)",
-                                  "OpenAI-compatible /v1/audio/transcriptions", "None: typing only"])
+    i = choose(
+        "Speech-to-text",
+        [
+            "Wyoming faster-whisper (Home Assistant's Whisper add-on or container)",
+            "OpenAI-compatible /v1/audio/transcriptions",
+            "None: typing only",
+        ],
+    )
     if i == 0:
-        doc["stt"] = {"type": "wyoming", "host": ask("Wyoming host", "127.0.0.1"),
-                      "port": int(ask("Wyoming port", "10300"))}
+        doc["stt"] = {
+            "type": "wyoming",
+            "host": ask("Wyoming host", "127.0.0.1"),
+            "port": int(ask("Wyoming port", "10300")),
+        }
     elif i == 1:
-        doc["stt"] = {"type": "openai", "url": ask("Transcriptions URL", "https://api.openai.com/v1/audio/transcriptions"),
-                      "model": ask("Model", "whisper-1"), "api_key_env": ask("API key env var (blank if none)", "")}
+        doc["stt"] = {
+            "type": "openai",
+            "url": ask("Transcriptions URL", "https://api.openai.com/v1/audio/transcriptions"),
+            "model": ask("Model", "whisper-1"),
+            "api_key_env": ask("API key env var (blank if none)", ""),
+        }
     else:
         doc["stt"] = {"type": "none"}
 
     say("\n3. Voice out (spoken replies on the deck's speaker)", "violet")
-    i = choose("Text-to-speech", ["Kokoro-FastAPI (local, great voices)", "OpenAI-compatible /v1/audio/speech",
-                                  "None: text replies only"])
+    i = choose(
+        "Text-to-speech",
+        ["Kokoro-FastAPI (local, great voices)", "OpenAI-compatible /v1/audio/speech", "None: text replies only"],
+    )
     if i == 0:
-        doc["tts"] = {"type": "openai", "url": ask("Kokoro URL", "http://127.0.0.1:8880/v1/audio/speech"),
-                      "model": "kokoro", "voice": ask("Voice", "af_heart")}
+        doc["tts"] = {
+            "type": "openai",
+            "url": ask("Kokoro URL", "http://127.0.0.1:8880/v1/audio/speech"),
+            "model": "kokoro",
+            "voice": ask("Voice", "af_heart"),
+        }
     elif i == 1:
-        doc["tts"] = {"type": "openai", "url": ask("Speech URL", "https://api.openai.com/v1/audio/speech"),
-                      "model": ask("Model", "tts-1"), "voice": ask("Voice", "alloy"),
-                      "api_key_env": ask("API key env var (blank if none)", "")}
+        doc["tts"] = {
+            "type": "openai",
+            "url": ask("Speech URL", "https://api.openai.com/v1/audio/speech"),
+            "model": ask("Model", "tts-1"),
+            "voice": ask("Voice", "alloy"),
+            "api_key_env": ask("API key env var (blank if none)", ""),
+        }
     else:
         doc["tts"] = {"type": "none"}
 
@@ -198,28 +231,36 @@ def cmd_setup(args):
         f.write("# tdeck-agents relay config (see config.example.yaml for every option)\n")
         yaml.safe_dump(doc, f, sort_keys=False)
     say(f"\nSaved {path}", "green")
-    say(textwrap.dedent(f"""
+    say(
+        textwrap.dedent(f"""
       Next:
-        {C['cyan']}tdeck-agents run{C['off']}            start the relay (or: tdeck-agents service)
-        flash the deck from {C['cyan']}https://cavemanmakedo.github.io/tdeck-agents/{C['off']}
-        {C['cyan']}tdeck-agents pair <code>{C['off']}    when the deck shows its pairing code
-    """))
+        {C["cyan"]}tdeck-agents run{C["off"]}            start the relay (or: tdeck-agents service)
+        flash the deck from {C["cyan"]}https://cavemanmakedo.github.io/tdeck-agents/{C["off"]}
+        {C["cyan"]}tdeck-agents pair <code>{C["off"]}    when the deck shows its pairing code
+    """)
+    )
     return 0
 
 
 # ---------------------------------------------------------------- other commands
 def cmd_run(args):
     from .server import serve
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="%(asctime)s %(levelname)s %(message)s")
+
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
     serve(config.load(args.config))
     return 0
 
 
 def _admin(cfg, method, path, body=None):
     tok = (cfg.state_dir / "admin-token").read_text().strip()
-    req = urllib.request.Request(f"http://127.0.0.1:{cfg.port}{path}", json.dumps(body).encode() if body else None,
-                                 {"X-Admin-Token": tok, "Content-Type": "application/json"}, method=method)
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{cfg.port}{path}",
+        json.dumps(body).encode() if body else None,
+        {"X-Admin-Token": tok, "Content-Type": "application/json"},
+        method=method,
+    )
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, json.loads(r.read())
@@ -268,10 +309,10 @@ def cmd_doctor(args):
     good = all([test_agent(a) for a in cfg.agents] + [test_stt(cfg.stt), test_tts(cfg.tts)])
     try:
         import zeroconf  # noqa: F401
+
         ok("mDNS available: decks can find this relay by themselves")
     except ImportError:
-        say("  - mDNS not installed: decks need the relay address typed in "
-            "(pip install 'tdeck-agents[mdns]')", "dim")
+        say("  - mDNS not installed: decks need the relay address typed in (pip install 'tdeck-agents[mdns]')", "dim")
     return 0 if good else 1
 
 
@@ -320,8 +361,15 @@ def main(argv=None):
     sub.add_parser("doctor", help="check the config and every backend")
     sub.add_parser("service", help="install a systemd user service")
     args = ap.parse_args(argv)
-    cmds = {"setup": cmd_setup, "run": cmd_run, "pair": cmd_pair, "devices": cmd_devices,
-            "revoke": cmd_revoke, "doctor": cmd_doctor, "service": cmd_service}
+    cmds = {
+        "setup": cmd_setup,
+        "run": cmd_run,
+        "pair": cmd_pair,
+        "devices": cmd_devices,
+        "revoke": cmd_revoke,
+        "doctor": cmd_doctor,
+        "service": cmd_service,
+    }
     if not args.cmd:
         ap.print_help()
         return 0

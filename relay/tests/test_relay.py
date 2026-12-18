@@ -1,4 +1,5 @@
 """End-to-end relay tests against fake OpenAI-compatible chat, STT and TTS servers."""
+
 import json
 import threading
 import time
@@ -53,18 +54,26 @@ def fake():
 
 @pytest.fixture()
 def relay(fake, tmp_path):
-    cfg = config.parse({
-        "listen": {"host": "127.0.0.1", "port": 0},
-        "mdns": False,
-        "state_dir": str(tmp_path / "state"),
-        "agents": [
-            {"name": "Alpha", "chat": {"url": fake + "/v1/chat/completions", "model": "m1"}},
-            {"name": "Bravo", "chat": {"url": fake + "/v1/chat/completions", "send_history": False,
-                                       "session_header": "X-Session"}},
-        ],
-        "stt": {"type": "openai", "url": fake + "/v1/audio/transcriptions"},
-        "tts": {"type": "openai", "url": fake + "/v1/audio/speech"},
-    })
+    cfg = config.parse(
+        {
+            "listen": {"host": "127.0.0.1", "port": 0},
+            "mdns": False,
+            "state_dir": str(tmp_path / "state"),
+            "agents": [
+                {"name": "Alpha", "chat": {"url": fake + "/v1/chat/completions", "model": "m1"}},
+                {
+                    "name": "Bravo",
+                    "chat": {
+                        "url": fake + "/v1/chat/completions",
+                        "send_history": False,
+                        "session_header": "X-Session",
+                    },
+                },
+            ],
+            "stt": {"type": "openai", "url": fake + "/v1/audio/transcriptions"},
+            "tts": {"type": "openai", "url": fake + "/v1/audio/speech"},
+        }
+    )
     r = server.Relay(cfg)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(r))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -126,8 +135,9 @@ def test_config_defaults_and_errors():
 
 
 def test_route_by_name():
-    agents = config.parse({"agents": [{"name": "Atlas", "chat": {"url": "u"}},
-                                      {"name": "Nova", "chat": {"url": "u"}}]}).agents
+    agents = config.parse(
+        {"agents": [{"name": "Atlas", "chat": {"url": "u"}}, {"name": "Nova", "chat": {"url": "u"}}]}
+    ).agents
     assert server.route("Nova, what's up?", agents, "atlas") == ("nova", "what's up?")
     assert server.route("hey nova turn on the lights", agents, "atlas") == ("nova", "turn on the lights")
     assert server.route("what's the weather", agents, "atlas") == ("atlas", "what's the weather")
@@ -148,7 +158,7 @@ def test_pair_send_reply_audio_and_history(relay):
     assert code == 200 and [a["id"] for a in doc["agents"]] == ["alpha", "bravo"] and doc["tts"]
     assert call(base, "POST", "/v1/send", {"agent": "alpha", "text": "hello", "speak": True}, token=tok)[0] == 200
     reply = wait_for(r, lambda e: e["role"] == "agent")[0]
-    assert reply["text"] == "echo: hello"              # <think> is stripped
+    assert reply["text"] == "echo: hello"  # <think> is stripped
     audio = wait_for(r, lambda e: e["role"] == "audio")[0]
     assert audio["ref"] == reply["seq"]
     code, mp3 = call(base, "GET", f"/v1/audio/{reply['seq']}.mp3", token=tok)
@@ -176,8 +186,14 @@ def test_session_header_backend_gets_no_history(relay):
 def test_voice_routes_by_name(relay):
     r, base = relay
     tok = pair(r, base)
-    code, doc = call(base, "POST", "/v1/voice?agent=auto&speak=0", token=tok, raw=b"\x01\x00" * 16000,
-                     headers={"Content-Type": "application/octet-stream"})
+    code, doc = call(
+        base,
+        "POST",
+        "/v1/voice?agent=auto&speak=0",
+        token=tok,
+        raw=b"\x01\x00" * 16000,
+        headers={"Content-Type": "application/octet-stream"},
+    )
     assert code == 200 and doc["agent"] == "bravo" and doc["text"] == "what time is it"
     wait_for(r, lambda e: e["role"] == "agent" and e["agent"] == "bravo")
 
@@ -203,10 +219,10 @@ def test_admin_is_loopback_and_token_only(relay):
 def test_store_limits_pending_and_revoke(tmp_path):
     s = Store(tmp_path)
     codes = [s.start_pairing("d") for _ in range(4)]
-    assert codes[3] is None                                    # at most 3 pending
+    assert codes[3] is None  # at most 3 pending
     dev = s.approve(codes[0][1])
     assert dev == "d" and s.device_for(s.devices["d"]["token"]) == "d"
-    assert s.approve(codes[0][1]) is None                      # a code works once
+    assert s.approve(codes[0][1]) is None  # a code works once
     assert s.approve(codes[1][1]) == "d-2"
     assert s.revoke("d") and not s.revoke("d")
     assert (tmp_path / "devices.json").stat().st_mode & 0o077 == 0

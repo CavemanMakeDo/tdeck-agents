@@ -1,4 +1,5 @@
 """Relay configuration: one YAML file (see config.example.yaml)."""
+
 from __future__ import annotations
 
 import os
@@ -23,11 +24,11 @@ class ConfigError(ValueError):
 class Chat:
     url: str
     model: str = ""
-    api_key: str = ""          # literal key, or leave empty and use api_key_env
+    api_key: str = ""  # literal key, or leave empty and use api_key_env
     api_key_env: str = ""
     headers: dict = field(default_factory=dict)  # extra headers; "{session}" is replaced
     send_history: bool = True  # False for backends that keep their own session (see session_header)
-    session_header: str = ""   # e.g. "X-Hermes-Session-Id"
+    session_header: str = ""  # e.g. "X-Hermes-Session-Id"
     timeout: float = 240
 
     def key(self) -> str:
@@ -40,19 +41,20 @@ class Agent:
     name: str
     chat: Chat
     color: str = ""
-    voice: str = ""            # TTS voice name; empty = the TTS default
-    system_prompt: str = ("You are talking to someone on a small handheld screen. "
-                          "Keep replies short and plain: no tables, no long lists.")
-    history: int = 20          # messages kept per conversation (when send_history)
+    voice: str = ""  # TTS voice name; empty = the TTS default
+    system_prompt: str = (
+        "You are talking to someone on a small handheld screen. Keep replies short and plain: no tables, no long lists."
+    )
+    history: int = 20  # messages kept per conversation (when send_history)
     chime: list = field(default_factory=list)  # chime notes in Hz, e.g. [523, 659, 784]
 
 
 @dataclass
 class Stt:
-    type: str = "none"         # wyoming | openai | none
+    type: str = "none"  # wyoming | openai | none
     host: str = "127.0.0.1"
     port: int = 10300
-    url: str = ""              # openai: .../v1/audio/transcriptions
+    url: str = ""  # openai: .../v1/audio/transcriptions
     model: str = "whisper-1"
     api_key: str = ""
     api_key_env: str = ""
@@ -64,8 +66,8 @@ class Stt:
 
 @dataclass
 class Tts:
-    type: str = "none"         # openai | none
-    url: str = ""              # .../v1/audio/speech (OpenAI, Kokoro-FastAPI, openedai-speech, ...)
+    type: str = "none"  # openai | none
+    url: str = ""  # .../v1/audio/speech (OpenAI, Kokoro-FastAPI, openedai-speech, ...)
     model: str = "tts-1"
     voice: str = "alloy"
     api_key: str = ""
@@ -131,9 +133,17 @@ def parse(doc: dict, path: Path | None = None) -> Config:
     if tts.type not in ("openai", "none"):
         raise ConfigError("tts.type: openai or none")
     state_dir = Path(doc.pop("state_dir", "~/.local/share/tdeck-agents")).expanduser()
-    cfg = Config(agents=agents, stt=stt, tts=tts, state_dir=state_dir, path=path,
-                 host=listen.get("host", "0.0.0.0"), port=int(listen.get("port", 8790)),
-                 mdns=bool(doc.pop("mdns", True)), theme=str(doc.pop("theme", "storm-noir")))
+    cfg = Config(
+        agents=agents,
+        stt=stt,
+        tts=tts,
+        state_dir=state_dir,
+        path=path,
+        host=listen.get("host", "0.0.0.0"),
+        port=int(listen.get("port", 8790)),
+        mdns=bool(doc.pop("mdns", True)),
+        theme=str(doc.pop("theme", "storm-noir")),
+    )
     if doc:
         raise ConfigError(f"unknown top-level key(s) {sorted(doc)}")
     return cfg
