@@ -1,4 +1,4 @@
-"""The relay's HTTP API (plain HTTP on your LAN; see docs/security.md).
+"""The relay's HTTP API (plain HTTP on your LAN; see SECURITY.md).
 
 Device API (Authorization: Bearer <device token>):
   GET  /v1/agents                         -> {"agents": [{"id", "name", "color"}], "theme", "stt", "tts"}
@@ -19,6 +19,7 @@ Admin (loopback only, X-Admin-Token from <state_dir>/admin-token; the CLI uses t
 Events: {"seq", "ts", "agent", "role": "user|agent|system|audio", "text", "ref"?}. When a reply's
 speech is ready, an "audio" event with "ref" = the reply's seq follows it.
 """
+
 from __future__ import annotations
 
 import json
@@ -27,6 +28,7 @@ import queue
 import re
 import secrets
 import socket
+import sys
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -153,8 +155,15 @@ def make_handler(relay: Relay):
                 return
             if p == "/v1/agents":
                 agents = [{"id": a.id, "name": a.name, "color": a.color} for a in relay.cfg.agents]
-                return self._send(200, {"agents": agents, "theme": relay.cfg.theme,
-                                        "stt": relay.cfg.stt.type != "none", "tts": relay.cfg.tts.type != "none"})
+                return self._send(
+                    200,
+                    {
+                        "agents": agents,
+                        "theme": relay.cfg.theme,
+                        "stt": relay.cfg.stt.type != "none",
+                        "tts": relay.cfg.tts.type != "none",
+                    },
+                )
             if p == "/v1/events":
                 events, last = relay.store.since(int(arg("since", "0")), min(float(arg("wait", "25")), 55))
                 return self._send(200, {"events": events[-50:], "last": last})
@@ -185,8 +194,10 @@ def make_handler(relay: Relay):
                     got = relay.store.start_pairing(str(doc.get("device", "")))
                     if not got:
                         return self._send(429, {"error": "too many pairing attempts; wait a few minutes"})
-                    log.warning("Pairing requested by %s: run  tdeck-agents pair <code shown on the deck>",
-                                self.client_address[0])
+                    log.warning(
+                        "Pairing requested by %s: run  tdeck-agents pair <code shown on the deck>",
+                        self.client_address[0],
+                    )
                     return self._send(200, {"pair_id": got[0], "code": got[1]})
                 if p.startswith("/v1/admin/"):
                     if not self._admin():
@@ -194,8 +205,9 @@ def make_handler(relay: Relay):
                     doc = self._json(1024)
                     if p == "/v1/admin/pair":
                         dev = relay.store.approve(str(doc.get("code", "")).strip(), str(doc.get("name", "")))
-                        return self._send(200 if dev else 404, {"device": dev} if dev else
-                                          {"error": "no pending deck with that code"})
+                        return self._send(
+                            200 if dev else 404, {"device": dev} if dev else {"error": "no pending deck with that code"}
+                        )
                     if p == "/v1/admin/revoke":
                         ok = relay.store.revoke(str(doc.get("device", "")))
                         return self._send(200 if ok else 404, {"revoked": ok})
@@ -264,21 +276,49 @@ def advertise(cfg: Config):
         log.info("mDNS off (pip install 'tdeck-agents[mdns]' to let decks find this relay)")
         return None
     ip = lan_ip() if cfg.host in ("0.0.0.0", "") else cfg.host
-    info = ServiceInfo("_tdeck-agents._tcp.local.", f"tdeck-agents on {socket.gethostname()}._tdeck-agents._tcp.local.",
-                       addresses=[socket.inet_aton(ip)], port=cfg.port, properties={"version": __version__})
+    info = ServiceInfo(
+        "_tdeck-agents._tcp.local.",
+        f"tdeck-agents on {socket.gethostname()}._tdeck-agents._tcp.local.",
+        addresses=[socket.inet_aton(ip)],
+        port=cfg.port,
+        properties={"version": __version__},
+    )
     zc = Zeroconf()
     zc.register_service(info)
     log.info("mDNS: advertising %s:%d", ip, cfg.port)
     return zc
 
 
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # A deck that drops off Wi-Fi or reboots mid-request is normal, not a stack trace.
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ConnectionResetError, BrokenPipeError, TimeoutError)):
+            log.debug("%s went away: %s", client_address[0], exc)
+            return
+        super().handle_error(request, client_address)
+
+
 def serve(cfg: Config):
     relay = Relay(cfg)
-    srv = ThreadingHTTPServer((cfg.host, cfg.port), make_handler(relay))
-    srv.daemon_threads = True
+    handler = make_handler(relay)
+    srv = _Server((cfg.host, cfg.port), handler)
+    if cfg.host not in ("0.0.0.0", "::", "", "127.0.0.1", "localhost", "::1"):
+        # Bound to one LAN address: also listen on loopback so the CLI's admin commands (pair, devices,
+        # revoke) can reach the relay from this machine.
+        admin = _Server(("127.0.0.1", cfg.port), handler)
+        threading.Thread(target=admin.serve_forever, daemon=True, name="admin-loopback").start()
     zc = advertise(cfg) if cfg.mdns else None
-    log.info("tdeck-agents %s on %s:%d with %d agent(s): %s", __version__, cfg.host, cfg.port, len(cfg.agents),
-             ", ".join(a.name for a in cfg.agents))
+    log.info(
+        "tdeck-agents %s on %s:%d with %d agent(s): %s",
+        __version__,
+        cfg.host,
+        cfg.port,
+        len(cfg.agents),
+        ", ".join(a.name for a in cfg.agents),
+    )
     try:
         srv.serve_forever()
     finally:
