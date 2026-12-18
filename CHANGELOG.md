@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/CavemanMakeDo/tdeck-agents/compare/v0.1.1...v0.1.2) (2026-12-18)
+
+
+### Features
+
+* **relay:** python agents and louder speech; flasher and keyboard-light fixes ([#18](https://github.com/CavemanMakeDo/tdeck-agents/issues/18)) ([c0293cd](https://github.com/CavemanMakeDo/tdeck-agents/commit/c0293cde23ac0164e4277205f7e258b51f1e5428))
+
 ## [0.1.1](https://github.com/CavemanMakeDo/tdeck-agents/compare/v0.1.0...v0.1.1) (2026-12-18)
 
 
