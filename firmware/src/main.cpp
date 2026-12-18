@@ -60,6 +60,7 @@ static std::vector<AgentInfo> agents;  // from the relay's /v1/agents
 static volatile int nAgents = 0;
 static String hostname = "tdeck-agents";
 static volatile bool improvDone = false;  // Wi-Fi arrived from the web flasher
+static volatile bool demoMode = false;    // `demo <scene>` over serial: canned agents, no network
 static String pairCode;                // shown while waiting for `tdeck-agents pair <code>`
 static const int MAX_MSGS = 60, MAX_TEXT = 4000;
 static const int RATE = 16000, MAX_REC_S = 20;
@@ -149,6 +150,7 @@ static int agentIndex(const char *id) {
 }
 
 static void setStatus(const String &s) {
+  if (demoMode) return;  // demo scenes own the screen
   xSemaphoreTake(dataMx, portMAX_DELAY);
   status = s;
   dirty = true;
@@ -278,7 +280,8 @@ static void wrapLines(const String &txt, int width, std::vector<String> &out) {
 
 static void drawWifi(int x, int y) {  // three bars, bottom-aligned at y
   bool on = WiFi.isConnected();
-  int rssi = on ? WiFi.RSSI() : -100, bars = rssi > -60 ? 3 : rssi > -72 ? 2 : rssi > -85 ? 1 : 0;
+  if (demoMode) on = true;
+  int rssi = demoMode ? -48 : on ? WiFi.RSSI() : -100, bars = rssi > -60 ? 3 : rssi > -72 ? 2 : rssi > -85 ? 1 : 0;
   for (int i = 0; i < 3; i++) {
     int h = 4 + i * 3;
     spr.fillRoundRect(x + i * 4, y - h, 3, h, 1, i < bars ? C_CYAN : blend(C_ICON, C_BG, 0.35f));
@@ -482,7 +485,7 @@ static String rowValue(int r) {
     case 4: return SLEEP_NAMES[sleepIdx];
     case 5: return KB_NAMES[kbLight];
     case 6: return talkTo ? "By name" : "This tab";
-    case 8: return relay.length() ? relay.substring(relay.indexOf("//") + 2) : String("auto (mDNS)");
+    case 8: return relay.length() && !demoMode ? relay.substring(relay.indexOf("//") + 2) : String("auto (mDNS)");
     default: return "";
   }
 }
@@ -527,6 +530,7 @@ static void renderSettings() {
   snprintf(info, sizeof info, "%s  %d dBm  %.2f V  %s", WiFi.isConnected() ? WiFi.localIP().toString().c_str() : "offline",
            WiFi.isConnected() ? WiFi.RSSI() : 0, analogReadMilliVolts(PIN_BAT_ADC) * 2 / 1000.0,
            historyLoaded ? "relay ok" : "relay ?");
+  if (demoMode) snprintf(info, sizeof info, "192.168.1.42  -48 dBm  4.12 V  relay ok");  // no real network in shots
   text(info, 160, 222, C_DIM, F_BODY, TC_DATUM);
   xSemaphoreTake(spiMx, portMAX_DELAY);
   spr.pushSprite(0, 0);
@@ -587,7 +591,7 @@ static String promptLine(const String &title, const String &hint, bool secret) {
     char k = 0;
     while (!(k = readKey())) {
       serialCommands();  // the web flasher can send Wi-Fi (Improv) while this waits
-      if (improvDone) return "";
+      if (improvDone || demoMode) return "";
       delay(20);
     }
     if (k == '\r' || k == '\n') return v;
@@ -602,9 +606,9 @@ static String promptLine(const String &title, const String &hint, bool secret) {
 static void wifiSetup() {
   improvDone = false;
   String s1 = promptLine("Wi-Fi name", "type it, or set it from the web flasher", false);
-  if (improvDone) return;
+  if (improvDone || demoMode) return;
   String p1 = promptLine("Wi-Fi password", "type it, then Enter", true);
-  if (improvDone) return;
+  if (improvDone || demoMode) return;
   ssid = s1;
   pass = p1;
   prefs.putString("ssid", ssid);
@@ -757,6 +761,7 @@ static void fetchSounds() {  // once, cached on the SD card
 }
 
 static void handleEvents(JsonArray evs, bool playAudio, std::vector<std::pair<int, uint32_t>> &audio) {
+  if (demoMode) return;  // a request that was in flight when the demo started
   for (JsonObject e : evs) {
     uint32_t seq = e["seq"] | 0;
     int a = agentIndex(e["agent"] | "");
@@ -917,6 +922,10 @@ static bool loadAgents() {
 static void pollTask(void *) {
   String found;
   for (;;) {
+    if (demoMode) {
+      delay(500);
+      continue;
+    }
     if (!WiFi.isConnected()) {
       delay(1000);
       continue;
@@ -1082,6 +1091,67 @@ static void audioTask(void *) {
   }
 }
 
+// ---------------------------------------------------------------- demo scenes and screenshots
+// `demo chat|think|listen|settings|pair|splash` renders a canned scene (docs screenshots, UI work)
+// and `screenshot` dumps the framebuffer: "SCREENSHOT 320 240 RGB565\n" + 153600 bytes + "\nEND\n".
+static void demoScene(const String &scene) {
+  demoMode = true;
+  WiFi.setAutoReconnect(false);  // a staged scene: no radio, so no log lines land in a screenshot
+  WiFi.disconnect(true);
+  xSemaphoreTake(dataMx, portMAX_DELAY);
+  agents = {{"nova", "Nova", hexColor("#5EC8FF")}, {"atlas", "Atlas", hexColor("#9BE15D")},
+            {"sage", "Sage", hexColor("#A78BFA")}};
+  nAgents = 3;
+  cur = 0;
+  for (auto &v : msgs) v.clear();
+  msgs[0] = {{1, 'u', "what's the weather doing tomorrow?"},
+             {2, 'a', "Sunny, 59F, light wind. Garage day."},
+             {3, 'u', "remind me at 5 to bring the chickens in"},
+             {4, 'a', "Done. I'll ping you at 5:00 PM: bring the chickens in."}};
+  msgs[1] = {{5, 'u', "turn the living room lights purple"}, {6, 'a', "Both living room lights are purple."}};
+  for (int i = 0; i < MAX_AGENTS; i++) unread[i] = awaiting[i] = false;
+  unread[1] = true;
+  status = "";
+  input = "";
+  settingsOpen = false;
+  pairCode = "";
+  scrollBack = 0;
+  xSemaphoreGive(dataMx);
+  if (scene == "think") {
+    msgs[0].push_back({7, 'u', "how long do I boil an egg for soft yolks?"});
+    awaiting[0] = true;
+  } else if (scene == "listen") {
+    status = "Listening 3.4s";
+    micLevel = 72;
+  } else if (scene == "typing") {
+    input = "what's on my calendar this week";
+  } else if (scene == "settings") {
+    settingsOpen = true;
+    selRow = 1;
+  } else if (scene == "pair") {
+    pairCode = "482913";
+  } else if (scene == "atlas") {
+    cur = 1;
+    unread[1] = false;
+  }
+  if (scene == "splash") splash("joining HomeWiFi", "");
+  else if (settingsOpen) renderSettings();
+  else render();
+}
+
+static void screenshot() {
+  Serial.flush();
+  Serial.print("SCREENSHOT 320 240 RGB565\n");
+  const uint8_t *px = (const uint8_t *)spr.getPointer();
+  const size_t total = 320 * 240 * 2;
+  for (size_t off = 0; off < total; off += 1024) {
+    Serial.write(px + off, min((size_t)1024, total - off));
+    delay(1);
+  }
+  Serial.print("\nEND\n");
+  Serial.flush();
+}
+
 // ---------------------------------------------------------------- Improv Wi-Fi (serial)
 // Lets the web flasher (ESP Web Tools) set Wi-Fi right after flashing. Spec: https://www.improv-wifi.com/serial/
 // Packet: "IMPROV" 0x01 <type> <len> <data...> <checksum = sum of all previous bytes>.
@@ -1127,9 +1197,11 @@ static void improvHandle(const uint8_t *p, int len) {
   uint8_t cmd = d[0];
   if (cmd == 0x01) {  // send Wi-Fi settings: [ssid_len ssid pass_len pass]
     uint8_t sl = d[2];
-    String newSsid = String((const char *)(d + 3)).substring(0, sl);
     uint8_t pl = d[3 + sl];
-    String newPass = String((const char *)(d + 4 + sl)).substring(0, pl);
+    if (sl == 0 || sl > 32 || pl > 63 || 4 + sl + pl > d[1] + 2) return improvError(0x01);  // invalid RPC
+    String newSsid, newPass;
+    for (int i = 0; i < sl; i++) newSsid += (char)d[3 + i];
+    for (int i = 0; i < pl; i++) newPass += (char)d[4 + sl + i];
     improvState(0x03);  // provisioning
     WiFi.disconnect();
     WiFi.begin(newSsid.c_str(), newPass.c_str());
@@ -1184,7 +1256,10 @@ static void serialCommands() {
     if (line.startsWith("set ")) {
       int sp = line.indexOf(' ', 4);
       String key = line.substring(4, sp < 0 ? line.length() : sp), val = sp < 0 ? "" : line.substring(sp + 1);
-      if (key == "token" || key == "ssid" || key == "pass" || key == "relay" || key == "hostname") {
+      if ((key == "pass" && val.length() > 63) || (key == "ssid" && val.length() > 32)) {
+        Serial.printf("err %s too long (%u chars; Wi-Fi allows %d)\n", key.c_str(), (unsigned)val.length(),
+                      key == "pass" ? 63 : 32);
+      } else if (key == "token" || key == "ssid" || key == "pass" || key == "relay" || key == "hostname") {
         prefs.putString(key.c_str(), val);
         if (key == "token") token = val;
         if (key == "relay") relay = val;
@@ -1209,6 +1284,11 @@ static void serialCommands() {
         Serial.printf("  %-24s ch%-3d %4d dBm %s\n", WiFi.SSID(i).c_str(), WiFi.channel(i), WiFi.RSSI(i),
                       WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "open" : "secured");
       Serial.printf("scan: %d networks; status=%d\n", n, (int)WiFi.status());
+    } else if (line.startsWith("demo")) {
+      demoScene(line.length() > 5 ? line.substring(5) : String("chat"));
+      Serial.println("ok demo");
+    } else if (line == "screenshot") {
+      screenshot();
     } else if (line == "mic") {
       micDiagnose();
     } else if (line == "reboot") {
@@ -1297,21 +1377,23 @@ void setup() {
   if (!micInit()) Serial.println("mic init failed");
   Serial.printf("[boot] mic done %lu ms\n", millis());
 
-  if (ssid.isEmpty()) wifiSetup();
   WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t info) {
     if (e == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
       Serial.printf("[wifi] disconnected, reason %d\n", info.wifi_sta_disconnected.reason);
     else if (e == ARDUINO_EVENT_WIFI_STA_GOT_IP)
       Serial.printf("[wifi] got ip %s\n", WiFi.localIP().toString().c_str());
   });
+  if (ssid.isEmpty()) wifiSetup();
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(hostname.c_str());
   WiFi.setAutoReconnect(true);
-  WiFi.begin(ssid.c_str(), pass.c_str());
-  splash("joining " + ssid, "");
-  for (int i = 0; i < 40 && !WiFi.isConnected(); i++) {
-    serialCommands();
-    delay(250);
+  if (!demoMode) {
+    WiFi.begin(ssid.c_str(), pass.c_str());
+    splash("joining " + ssid, "");
+    for (int i = 0; i < 40 && !WiFi.isConnected(); i++) {
+      serialCommands();
+      delay(250);
+    }
   }
 
   xTaskCreatePinnedToCore(pollTask, "poll", 12288, nullptr, 1, nullptr, 0);
