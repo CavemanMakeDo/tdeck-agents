@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tdeck-agents"
-version = "0.1.1" # x-release-please-version
+version = "0.1.2" # x-release-please-version
 description = "Relay for tdeck-agents: chat and talk to your AI agents from a LilyGO T-Deck."
 readme = "README.md"
 license = "GPL-3.0-only"
