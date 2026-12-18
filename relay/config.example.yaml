@@ -1,0 +1,53 @@
+# tdeck-agents relay config. `tdeck-agents setup` writes one of these for you; this file shows
+# every option. Default location: ~/.config/tdeck-agents/config.yaml (or set TDECK_AGENTS_CONFIG).
+
+listen:
+  host: 0.0.0.0        # listen on your LAN; the relay speaks plain HTTP, so keep it off the internet
+  port: 8790
+mdns: true             # advertise _tdeck-agents._tcp so decks find the relay (needs the [mdns] extra)
+state_dir: ~/.local/share/tdeck-agents   # history, paired decks, admin token (kept private: 0700)
+theme: storm-noir
+
+agents:                # 1 to 6; each one is a tab on the deck
+  - name: Assistant
+    color: "#5EC8FF"
+    chat:
+      url: http://127.0.0.1:11434/v1/chat/completions   # Ollama; any OpenAI-compatible endpoint works
+      model: llama3.2
+    voice: af_heart    # TTS voice for this agent (blank: the tts default)
+    history: 20        # messages of context the relay keeps and sends
+    # system_prompt: "You are talking to someone on a small handheld screen. Keep replies short."
+    # chime: [523.25, 659.25, 783.99]                   # notes (Hz) for this agent's chime
+
+  - name: Coder
+    color: "#A78BFA"
+    chat:
+      url: https://api.openai.com/v1/chat/completions
+      model: gpt-4o-mini
+      api_key_env: OPENAI_API_KEY   # read the key from the environment, not this file
+
+  # A backend that keeps its own conversation (e.g. a Hermes agent API): send only the new message,
+  # plus a session header the backend uses to find the conversation.
+  # - name: Hermes
+  #   chat:
+  #     url: http://127.0.0.1:8642/v1/chat/completions
+  #     api_key_env: HERMES_API_KEY
+  #     send_history: false
+  #     session_header: X-Hermes-Session-Id
+
+stt:                   # push-to-talk: wyoming | openai | none
+  type: wyoming        # faster-whisper over Wyoming (Home Assistant's Whisper add-on or container)
+  host: 127.0.0.1
+  port: 10300
+  language: en
+  # type: openai
+  # url: https://api.openai.com/v1/audio/transcriptions
+  # model: whisper-1
+  # api_key_env: OPENAI_API_KEY
+
+tts:                   # spoken replies: openai | none
+  type: openai         # any OpenAI-compatible /v1/audio/speech (Kokoro-FastAPI shown)
+  url: http://127.0.0.1:8880/v1/audio/speech
+  model: kokoro
+  voice: af_heart
+  max_chars: 900
