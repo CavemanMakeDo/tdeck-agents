@@ -41,3 +41,15 @@ Settings are kept on the deck across restarts.
 
 Spoken replies are saved to `/tdeck-agents/audio/` and chimes to `/tdeck-agents/sounds/`. Without
 a card, the deck still chats; replies are text only.
+
+## The keyboard light
+
+The keyboard is its own little computer (an ESP32-C3) that talks to the deck over I2C. **Alt+B** is
+handled entirely on that chip, the same as on Meshtastic, and the firmware LilyGO ships on it ignores
+brightness commands from the deck. That's why the deck can't dim the keys or switch them off with
+the screen.
+
+Community keyboard firmwares such as [rgrizzell/lilygo-t-deck-keyboard](https://github.com/rgrizzell/lilygo-t-deck-keyboard)
+add backlight commands, but flashing one means opening the deck and shorting the keyboard chip's
+BOOT pin to ground while it powers up. **Do that at your own risk;** a bad flash leaves you without a
+keyboard. If you do, `kb <0-255>` over USB serial sends the brightness command, so you can check it works.
