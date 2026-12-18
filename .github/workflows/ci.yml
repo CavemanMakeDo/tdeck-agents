@@ -27,7 +27,7 @@ jobs:
         working-directory: relay
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
@@ -44,7 +44,7 @@ jobs:
             ~/.platformio
             ~/.cache/pip
           key: pio-${{ hashFiles('firmware/platformio.ini') }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install platformio "esptool>=5"
