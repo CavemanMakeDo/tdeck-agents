@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.1.0 (2026-12-18)
+
+
+### Features
+
+* **firmware:** demo scenes and framebuffer screenshots over serial ([af67b6d](https://github.com/CavemanMakeDo/tdeck-agents/commit/af67b6d2124bc612ca4daa20ae6d88144953b0dc))
+* **firmware:** screenshot.py turns a serial screenshot into a PNG ([e168dae](https://github.com/CavemanMakeDo/tdeck-agents/commit/e168daeca05c8791d97f25cedde21e150fb008b3))
+* **firmware:** T-Deck client with agents from the relay, pairing, mDNS and Improv Wi-Fi ([9d7aece](https://github.com/CavemanMakeDo/tdeck-agents/commit/9d7aecea0755b52dc47696bada1b4bef5c716414))
+* **relay:** generic relay with setup wizard, pairing and OpenAI-compatible backends ([403b8f8](https://github.com/CavemanMakeDo/tdeck-agents/commit/403b8f8b32c7ed9c2b2d4b00046cc7951bc54e14))
+
+
+### Bug Fixes
+
+* **relay:** reach the admin API when bound to one LAN address ([c4d4f6d](https://github.com/CavemanMakeDo/tdeck-agents/commit/c4d4f6d109adfcc5de471aba9537711871b3c3b0))
+
+
+### Documentation
+
+* contributing guide, CODEOWNERS and a hardware report template ([8218c97](https://github.com/CavemanMakeDo/tdeck-agents/commit/8218c97baddecd989d8d0dc99be595db9edca1e2))
+* install the relay from GitHub until the first PyPI release ([4e3cb19](https://github.com/CavemanMakeDo/tdeck-agents/commit/4e3cb199c1e798906bd08d16bec6cb1883dfe1dc))
+* readme, docs, community files, CI, release-please, web flasher and wiki sync ([b2c0cc5](https://github.com/CavemanMakeDo/tdeck-agents/commit/b2c0cc5fe049a031c42252aa0401d7998360da07))
+* rewrite the README and docs, add the architecture page ([748bf13](https://github.com/CavemanMakeDo/tdeck-agents/commit/748bf137e49c260ca6b2adb92ddc5deb049109df))
+* say which files a release attaches ([4bb04af](https://github.com/CavemanMakeDo/tdeck-agents/commit/4bb04afbaed7e362a43cf6ea9397953b481504fb))
+* screenshots from the deck and a banner ([d5be195](https://github.com/CavemanMakeDo/tdeck-agents/commit/d5be195bc1529746b6ff10067329e985b40419b6))
