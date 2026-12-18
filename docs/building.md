@@ -25,6 +25,7 @@ installs at offset 0.
 | `set relay http://host:8790` | Relay address (blank = mDNS) |
 | `set hostname <name>` | Network name (default `tdeck-agents`) |
 | `mic` | 3-second level test per microphone channel |
+| `kb <0-255> [1\|2]` | Send the keyboard chip a backlight command (1 = brightness, 2 = Alt+B level). Stock keyboard firmware ignores both; if yours doesn't, [say so](https://github.com/CavemanMakeDo/tdeck-agents/discussions)! |
 | `demo <scene>` | Show a canned scene with demo agents, no Wi-Fi needed: `chat`, `think`, `listen`, `typing`, `settings`, `pair`, `atlas`, `splash`. Reboot to leave. |
 | `screenshot` | Dump the screen: `SCREENSHOT 320 240 RGB565`, then 153,600 bytes, then `END` |
 | `reboot` | Restart |

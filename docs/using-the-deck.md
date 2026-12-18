@@ -23,7 +23,7 @@ a "thinking" bubble pulses in its colour.
 | Message chime | Plays the agent's chime when a reply arrives without speech |
 | Brightness | 1 to 16 |
 | Screen sleep | 30 s · 1 min · 5 min · Never (the first press only wakes it; replies wake it too) |
-| Keyboard light | Off · Low · High |
+| Keyboard light | Shows **Alt+B**: the keyboard's own switch. Its stock firmware ignores brightness commands from the deck, so the deck can't dim it or turn it off with the screen. |
 | Talk to | This tab · By name ("Nova, what's the weather?" goes to Nova and switches tabs) |
 | New conversation | Starts the current agent fresh |
 | Relay address | Blank = find it over mDNS |

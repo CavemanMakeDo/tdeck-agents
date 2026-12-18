@@ -92,16 +92,15 @@ static bool unread[MAX_AGENTS];
 static volatile int cur = 0, scrollBack = 0;
 static volatile bool dirty = true, sdOk = false, historyLoaded = false, settingsOpen = false;
 static volatile int volume = 18, pending = 0;
-// settings (NVS): speakMode 0 off / 1 voice messages / 2 always; sleepIdx into SLEEP_MS; kbLight 0-2;
+// settings (NVS): speakMode 0 off / 1 voice messages / 2 always; sleepIdx into SLEEP_MS;
 // talkTo 0 = this tab, 1 = by name ("Nova, ...")
-static volatile int speakMode = 1, brightness = 16, sleepIdx = 1, kbLight = 1, talkTo = 0, selRow = 0;
+static volatile int speakMode = 1, brightness = 16, sleepIdx = 1, talkTo = 0, selRow = 0;
 static volatile bool pingOn = true, awaiting[MAX_AGENTS], expectAudio[MAX_AGENTS];
 static volatile uint32_t lastActivity = 0;
 static bool asleep = false;
 static const uint32_t SLEEP_MS[4] = {30000, 60000, 300000, 0};
 static const char *SLEEP_NAMES[4] = {"30 s", "1 min", "5 min", "Never"};
 static const char *SPEAK_NAMES[3] = {"Off", "Voice msgs", "Always"};
-static const char *KB_NAMES[3] = {"Off", "Low", "High"};
 static volatile uint32_t lastSeq = 0;
 static String input, status = "", ssid, pass, relay, token;
 static volatile int tbUp, tbDown, tbLeft, tbRight;
@@ -483,7 +482,7 @@ static String rowValue(int r) {
     case 2: return pingOn ? "On" : "Off";
     case 3: return String((int)brightness);
     case 4: return SLEEP_NAMES[sleepIdx];
-    case 5: return KB_NAMES[kbLight];
+    case 5: return String("Alt+B");  // the keyboard has its own switch
     case 6: return talkTo ? "By name" : "This tab";
     case 8: return relay.length() && !demoMode ? relay.substring(relay.indexOf("//") + 2) : String("auto (mDNS)");
     default: return "";
@@ -564,14 +563,6 @@ static void setBrightness(int value) {
     digitalWrite(PIN_TFT_BL, 1);
   }
   level = value;
-}
-
-static void kbBacklight(int lvl) {  // keyboard MCU command 0x01 = brightness 0-255
-  static const uint8_t V[3] = {0, 60, 200};
-  Wire.beginTransmission(KB_ADDR);
-  Wire.write(0x01);
-  Wire.write(V[constrain(lvl, 0, 2)]);
-  Wire.endTransmission();
 }
 
 static void IRAM_ATTR onUp() { tbUp++; }
@@ -1290,6 +1281,14 @@ static void serialCommands() {
       Serial.println("ok demo");
     } else if (line == "screenshot") {
       screenshot();
+    } else if (line.startsWith("kb ")) {  // raw keyboard backlight test: kb <0-255> [cmd 1|2]
+      int sp = line.indexOf(' ', 3);
+      int v = constrain(line.substring(3, sp < 0 ? line.length() : sp).toInt(), 0, 255);
+      int cmd = sp < 0 ? 1 : line.substring(sp + 1).toInt();
+      Wire.beginTransmission(KB_ADDR);
+      Wire.write((uint8_t)cmd);
+      Wire.write((uint8_t)v);
+      Serial.printf("kb cmd 0x%02x value %d -> i2c %d\n", cmd, v, Wire.endTransmission());
     } else if (line == "mic") {
       micDiagnose();
     } else if (line == "reboot") {
@@ -1367,10 +1366,8 @@ void setup() {
   pingOn = prefs.getBool("ping", true);
   brightness = constrain(prefs.getInt("bright", 16), 1, 16);
   sleepIdx = constrain(prefs.getInt("sleep", 1), 0, 3);
-  kbLight = constrain(prefs.getInt("kblight", 1), 0, 2);
   talkTo = constrain(prefs.getInt("talkto", 0), 0, 1);
   setBrightness(brightness);
-  kbBacklight(kbLight);
   lastActivity = millis();
 
   splash("starting...", "v" TDECK_AGENTS_VERSION);
@@ -1457,10 +1454,9 @@ static void settingsAdjust(int dir) {
       sleepIdx = (sleepIdx + dir + 4) % 4;
       prefs.putInt("sleep", sleepIdx);
       break;
-    case 5:
-      kbLight = (kbLight + dir + 3) % 3;
-      prefs.putInt("kblight", kbLight);
-      kbBacklight(kbLight);
+    case 5:  // T-Deck keyboards ship with firmware that ignores the brightness command: Alt+B is the switch
+      if (nAgents) addMsg(cur, 0, 's', "The keyboard light has its own switch: press Alt+B.");
+      settingsOpen = false;
       break;
     case 6:
       talkTo = !talkTo;
