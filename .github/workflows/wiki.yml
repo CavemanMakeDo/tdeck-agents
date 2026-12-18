@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki
-          find wiki -maxdepth 1 -name '*.md' -delete
+          find wiki -maxdepth 1 -name '*.md' -delete   # pages, _Sidebar and _Footer are all regenerated
           declare -A title=( [README]=Home [quick-start]=Quick-Start [backends]=Backends
                              [using-the-deck]=Using-the-Deck [architecture]=Architecture [troubleshooting]=Troubleshooting
                              [building]=Building-from-Source [roadmap]=Roadmap )
@@ -41,6 +41,22 @@ jobs:
                    -e "s#\]\(images/#](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/docs/images/#g" \
                    "$f" > "wiki/$page.md"
           done
+          cat > wiki/_Sidebar.md <<'SIDEBAR'
+          **[tdeck-agents](https://github.com/CavemanMakeDo/tdeck-agents)**
+
+          - [Home](Home)
+          - [Quick start](Quick-Start)
+          - [Backends](Backends)
+          - [Using the deck](Using-the-Deck)
+          - [Architecture](Architecture)
+          - [Troubleshooting](Troubleshooting)
+          - [Building from source](Building-from-Source)
+          - [Roadmap](Roadmap)
+
+          [Q&A](https://github.com/CavemanMakeDo/tdeck-agents/discussions/categories/q-a) · [Issues](https://github.com/CavemanMakeDo/tdeck-agents/issues)
+          SIDEBAR
+          sed -i 's/^          //' wiki/_Sidebar.md
+          printf '%s\n' "_Generated from [\`docs/\`](https://github.com/${GITHUB_REPOSITORY}/tree/main/docs): edit there, in a PR._" > wiki/_Footer.md
           cd wiki
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
