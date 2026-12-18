@@ -232,3 +232,70 @@ def test_speakable_and_chimes():
     assert backends.speakable("**Hi** [docs](https://x.y) 🎉 see https://a.b") == "Hi docs see a link"
     c = chimes.chimes_for(0)
     assert c["in"][:4] == b"RIFF" and c["in"] != c["out"]
+
+
+def test_louder_passthrough_and_ffmpeg(monkeypatch):
+    import shutil
+    import subprocess
+
+    from tdeck_agents import backends
+
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+    assert backends.louder(b"ID3-not-really") == b"ID3-not-really"  # no ffmpeg: unchanged
+    monkeypatch.undo()
+    if not shutil.which("ffmpeg"):
+        return
+    # a real second of tone, through the real filter: still MP3, and louder
+    tone = subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=440:d=1",
+            "-af",
+            "volume=-30dB",
+            "-f",
+            "mp3",
+            "pipe:1",
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+    out = backends.louder(tone)
+    assert out != tone and (out[:3] == b"ID3" or out[:1] == b"\xff")
+
+    def peak(mp3):
+        r = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-f", "mp3", "-i", "pipe:0", "-af", "volumedetect", "-f", "null", "-"],
+            input=mp3,
+            capture_output=True,
+        )
+        line = [x for x in r.stderr.decode().splitlines() if "mean_volume" in x][0]
+        return float(line.split("mean_volume:")[1].split("dB")[0])
+
+    assert peak(out) > peak(tone) + 10
+
+
+def test_python_handler_agent(tmp_path):
+    from tdeck_agents import backends
+
+    f = tmp_path / "my_agent.py"
+    f.write_text(
+        "def reply(message, context):\n    return f\"{context['name']} heard: {message} ({len(context['history'])})\"\n"
+    )
+    cfg = config.parse({"agents": [{"name": "Butler", "chat": {"handler": f"{f}:reply"}}]})
+    a = cfg.agents[0]
+    assert backends.chat(a, [{"role": "user", "content": "hi"}], "lights off", "s1") == "Butler heard: lights off (1)"
+
+    bad = tmp_path / "broken.py"
+    bad.write_text("def reply(message, context):\n    raise RuntimeError('nope')\n")
+    b = config.parse({"agents": [{"name": "Oops", "chat": {"handler": f"{bad}:reply"}}]}).agents[0]
+    with pytest.raises(backends.BackendError, match="handler failed: RuntimeError: nope"):
+        backends.chat(b, [], "x", "s")
+    with pytest.raises(backends.BackendError, match="ModuleNotFoundError"):
+        backends.load_handler("no_such_module_here:reply")
+    with pytest.raises(config.ConfigError, match="chat.url"):
+        config.parse({"agents": [{"name": "Empty", "chat": {}}]})

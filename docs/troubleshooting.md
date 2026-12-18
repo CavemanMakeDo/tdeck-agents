@@ -13,6 +13,7 @@ Two tools do most of the work:
 | Web flasher can't see the deck | Charge-only cable, or not in download mode | Use a data cable. Hold the trackball down while switching the deck on, then try again. |
 | "Joining Wi-Fi..." forever | Wrong password, or a 5 GHz-only network | **Settings → Change Wi-Fi**. Use a 2.4 GHz network. `scan` over serial lists what the deck can see. |
 | `err pass too long` over serial | Wi-Fi passwords max out at 63 characters | Check what's actually on your clipboard. (Ask me how I know.) |
+| Flashed fine, but the page never asked for Wi-Fi | You put the deck in download mode by hand (needed when coming from Meshtastic), so it restarted back into download mode instead of starting the firmware | Switch the deck off and on, then click **Connect** on the flasher page again and pick **Configure Wi-Fi**. Or type the Wi-Fi on the deck. |
 | Stuck on the first screen after flashing | Old settings left by other firmware | Flash again with **erase** ticked. |
 
 ## Finding and pairing with the relay

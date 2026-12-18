@@ -252,6 +252,16 @@ agents:
       session_header: X-Hermes-Session-Id
 ```
 
+**Your own Python as an agent:** point `chat.handler` at a function and that tab answers from
+your code: scripts, APIs, Home Assistant, whatever. It runs with the relay's permissions, so read the
+warnings in [Customizing the relay](docs/customizing.md) first.
+
+```yaml
+agents:
+  - name: House
+    chat: { handler: "~/.config/tdeck-agents/house_agent.py:reply" }   # def reply(message, context) -> str
+```
+
 More recipes (llama.cpp, vLLM, OpenAI speech, Home Assistant's Whisper add-on) are on the
 [Backends](docs/backends.md) page.
 
