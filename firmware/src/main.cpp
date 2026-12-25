@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "es7210.h"
+#include "trackball.h"
 #include "version.h"
 
 // ---- pins (LilyGO utilities.h) ----
@@ -569,6 +570,14 @@ static void IRAM_ATTR onUp() { tbUp++; }
 static void IRAM_ATTR onDown() { tbDown++; }
 static void IRAM_ATTR onLeft() { tbLeft++; }
 static void IRAM_ATTR onRight() { tbRight++; }
+
+static Trackball ball;
+
+// After a press: forget the ticks that came in while the ball was held.
+static void ballReleased() {
+  tbLeft = tbRight = tbUp = tbDown = 0;
+  ball.hold(millis());
+}
 
 static void serialCommands();
 
@@ -1514,6 +1523,7 @@ void loop() {
       setBrightness(brightness);
       dirty = true;
       while (digitalRead(PIN_TB_PRESS) == LOW) delay(10);
+      ballReleased();
       return;
     }
   }
@@ -1531,13 +1541,15 @@ void loop() {
     return;
   }
 
+  ball.update(r - l, d - u, press, !settingsOpen, millis());
+
   if (settingsOpen) {
-    if (u || d) selRow = constrain(selRow - u + d, 0, N_ROWS - 1);
-    if (l > r) settingsAdjust(-1);
-    if (r > l) settingsAdjust(1);
+    if (ball.stepY) selRow = constrain(selRow + ball.stepY, 0, N_ROWS - 1);
+    if (ball.stepX) settingsAdjust(ball.stepX);
     if (press) {
       settingsPress();
       while (digitalRead(PIN_TB_PRESS) == LOW) delay(10);
+      ballReleased();
     }
     if (k == '\r' || k == '\n' || k == 'q') settingsOpen = false;
     if (anyInput(l, r, u, d, k, press)) dirty = true;
@@ -1550,14 +1562,14 @@ void loop() {
   }
 
   // trackball: left/right picks the agent, up/down scrolls
-  if (l || r || u || d) {
+  if (ball.stepX || ball.stepY) {
     xSemaphoreTake(dataMx, portMAX_DELAY);
-    if (nAgents && (r >= 2 || l >= 2 || ((r || l) && !(u || d)))) {
-      cur = (cur + (r > l ? 1 : nAgents - 1)) % nAgents;
+    if (nAgents > 1 && ball.stepX) {
+      cur = (cur + (ball.stepX > 0 ? 1 : nAgents - 1)) % nAgents;
       unread[cur] = false;
       scrollBack = 0;
     }
-    scrollBack = max(0, scrollBack + u - d);
+    scrollBack = max(0, scrollBack - ball.stepY);
     dirty = true;
     xSemaphoreGive(dataMx);
   }
@@ -1583,6 +1595,7 @@ void loop() {
     } else {
       stopPlay = true;
     }
+    ballReleased();
   }
 
   // keyboard: Enter sends; Enter on an empty line opens Settings
