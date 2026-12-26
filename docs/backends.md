@@ -55,6 +55,40 @@ stt: { type: wyoming, host: 127.0.0.1, port: 10300, language: en }
 stt: { type: openai, url: https://api.openai.com/v1/audio/transcriptions, model: whisper-1, api_key_env: OPENAI_API_KEY }
 ```
 
+**faster-whisper-server** (local, OpenAI-compatible). Install it and give it a small config file that
+names the model `whisper-1`, so the relay config below stays the same shape as OpenAI's:
+
+```sh
+pip install faster-whisper-server "av<19"
+```
+
+```yaml
+# faster-whisper.yaml
+models:
+  - name: whisper-1
+    path: tiny.en          # English-only; for other languages drop the .en (see below), or use base/small for accuracy
+    model_options: { device: cpu, compute_type: int8 }
+```
+
+```sh
+faster-whisper-server --config faster-whisper.yaml --host 127.0.0.1 --port 8000
+```
+
+```yaml
+stt: { type: openai, url: http://127.0.0.1:8000/v1/audio/transcriptions, model: whisper-1, language: en }
+```
+
+No API key is needed. The model downloads on the first request, so the first transcription (or the
+first `tdeck-agents doctor` run) takes a while; after that it's cached. The `av<19` pin matters for
+now: PyAV 19 breaks faster-whisper's audio decoding, and every transcription fails with a 500.
+
+For a language other than English, a multilingual model alone isn't enough: the relay sends
+`language: en` by default, even if you leave the line out. Set `language:` in the `stt:` block to
+your language code, or `language: ""` to let Whisper auto-detect.
+
+Port 8000 is also vLLM's default (see the chat table above), so change the port in both commands
+if you run both.
+
 ## Text-to-speech
 
 **Kokoro-FastAPI** (local, natural voices):
