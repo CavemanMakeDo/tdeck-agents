@@ -11,6 +11,9 @@
 | Type, then Enter | Send |
 | Enter on an empty line | Settings |
 
+Switching agents takes a deliberate roll, and the ball is ignored while you hold it to talk. If yours
+still feels too quick or too slow, the numbers are at the top of `firmware/include/trackball.h`.
+
 While you talk, the input bar shows a red dot, the time and a live level meter. While an agent works,
 a "thinking" bubble pulses in its colour.
 
