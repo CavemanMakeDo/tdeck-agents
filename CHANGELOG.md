@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.3](https://github.com/CavemanMakeDo/tdeck-agents/compare/v0.1.2...v0.1.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **firmware:** stop the trackball switching agents and scrolling by accident ([#21](https://github.com/CavemanMakeDo/tdeck-agents/issues/21)) ([6fa88cf](https://github.com/CavemanMakeDo/tdeck-agents/commit/6fa88cff146adac728a3839f77d2fdcf1b20b63a))
+
+
+### Documentation
+
+* add a faster-whisper-server recipe ([#20](https://github.com/CavemanMakeDo/tdeck-agents/issues/20)) ([772a8ca](https://github.com/CavemanMakeDo/tdeck-agents/commit/772a8ca2095537d10f00c4ebdf791167e0163b15))
+
 ## [0.1.2](https://github.com/CavemanMakeDo/tdeck-agents/compare/v0.1.1...v0.1.2) (2026-12-18)
 
 
