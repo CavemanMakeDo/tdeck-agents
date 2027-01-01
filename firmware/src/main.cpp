@@ -507,7 +507,7 @@ static void renderSettings() {
   text("Settings", 12, 6, C_CYAN, F_TITLE);
   text("Enter to close", 308, 10, C_DIM, F_BODY, TR_DATUM);
   spr.drawFastHLine(0, 32, 320, blend(C_CYAN, C_BG, 0.12f));
-  const int top = 36, rh = 17;
+  const int top = 36, rh = 16;  // 11 rows at 17 px sat on the status line (#8)
   for (int r = 0; r < N_ROWS; r++) {
     int y = top + r * rh;
     bool sel = r == selRow;
