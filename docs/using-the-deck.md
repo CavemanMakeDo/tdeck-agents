@@ -37,8 +37,8 @@ Settings are kept on the deck across restarts.
 
 ## Commands
 
-`/new` new conversation · `/mute` voice replies off · `/talk` voice replies always ·
-`/vol 0-21` · `/wifi` · `/settings`.
+`/new` new conversation · `/again` replay the last spoken reply · `/mute` voice replies off ·
+`/talk` voice replies always · `/vol 0-21` · `/wifi` · `/settings`.
 
 ## The SD card
 

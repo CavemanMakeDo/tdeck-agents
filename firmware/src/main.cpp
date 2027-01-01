@@ -6,7 +6,7 @@
 // mDNS (or typed in); the deck shows a 6-digit code to approve with `tdeck-agents pair <code>`.
 // Controls: trackball left/right = agent, up/down = scroll, hold the trackball = talk (release to
 // send), short press = stop speech. Enter sends; Enter on an empty line opens Settings.
-// Commands: /new /mute /talk /vol N /wifi /settings. USB serial: show | set <key> <value> | mic | reboot.
+// Commands: /new /again /mute /talk /vol N /wifi /settings. USB serial: show | set <key> <value> | mic | reboot.
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <Audio.h>
@@ -90,6 +90,7 @@ static SemaphoreHandle_t dataMx, spiMx;
 static QueueHandle_t jobQ, playQ;
 static std::vector<Msg> msgs[MAX_AGENTS];
 static bool unread[MAX_AGENTS];
+static String lastReply[MAX_AGENTS];  // most recent spoken reply per agent, for /again
 static volatile int cur = 0, scrollBack = 0;
 static volatile bool dirty = true, sdOk = false, historyLoaded = false, settingsOpen = false;
 static volatile int volume = 18, pending = 0;
@@ -761,6 +762,14 @@ static void fetchSounds() {  // once, cached on the SD card
     }
 }
 
+// A spoken reply: the agent's rising chime, the speech, the falling chime.
+static void playReply(int agent, const String &path) {
+  String in = soundPath(AID(agent) + "-in"), out = soundPath(AID(agent) + "-out");
+  if (fileExists(in)) playFile(in);
+  playFile(path);
+  if (fileExists(out)) playFile(out);
+}
+
 static void handleEvents(JsonArray evs, bool playAudio, std::vector<std::pair<int, uint32_t>> &audio) {
   if (demoMode) return;  // a request that was in flight when the demo started
   for (JsonObject e : evs) {
@@ -989,10 +998,10 @@ static void pollTask(void *) {
       String path;
       expectAudio[a.first] = false;
       if (speakMode != 0 && fetchAudio(a.second, path)) {  // rising chime, speech, falling chime
-        String in = soundPath(AID(a.first) + "-in"), out = soundPath(AID(a.first) + "-out");
-        if (fileExists(in)) playFile(in);
-        playFile(path);
-        if (fileExists(out)) playFile(out);
+        playReply(a.first, path);
+        xSemaphoreTake(dataMx, portMAX_DELAY);
+        lastReply[a.first] = path;  // /again replays this
+        xSemaphoreGive(dataMx);
       }
     }
   }
@@ -1412,6 +1421,16 @@ void setup() {
 static void command(const String &c) {
   if (c == "/new") {
     queueJob(new Job{JOB_NEW, cur, "", nullptr, 0, false});
+  } else if (c == "/again") {
+    String path;
+    xSemaphoreTake(dataMx, portMAX_DELAY);
+    path = lastReply[cur];
+    xSemaphoreGive(dataMx);
+    if (path.length() && fileExists(path)) {
+      playReply(cur, path);  // the same chime-and-speech sequence it arrived with
+    } else {
+      addMsg(cur, 0, 's', "Nothing to replay yet.");
+    }
   } else if (c == "/mute") {
     speakMode = 0;
     prefs.putInt("speak", 0);
@@ -1432,7 +1451,7 @@ static void command(const String &c) {
     settingsOpen = true;
     dirty = true;
   } else {
-    addMsg(cur, 0, 's', "Enter on an empty line opens Settings. Commands: /new /mute /talk /vol N /wifi");
+    addMsg(cur, 0, 's', "Enter on an empty line opens Settings. Commands: /new /again /mute /talk /vol N /wifi");
   }
 }
 
