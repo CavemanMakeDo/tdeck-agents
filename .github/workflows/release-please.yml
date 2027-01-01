@@ -5,11 +5,22 @@
 #                                because a Release made by GITHUB_TOKEN doesn't fire `release:`):
 #                                firmware + relay attached to the Release, the web flasher published
 #                                to GitHub Pages, and the relay to PyPI if vars.PYPI_PUBLISH == 'true'.
+#
+# Merge the release PR last and let this finish before merging anything that touches
+# .github/workflows/: GITHUB_TOKEN may not release a commit whose workflow files differ from main.
+# If that happens, create the release by hand, then run this workflow with its version to rebuild
+# the files and publish the web flasher.
 name: release-please
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing release to rebuild and publish to the web flasher, without the v (0.1.3)
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -17,6 +28,7 @@ permissions:
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
@@ -30,15 +42,15 @@ jobs:
 
   build:
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.release_created == 'true') }}
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ needs.release-please.outputs.tag_name }}
-      VERSION: ${{ needs.release-please.outputs.version }}
+      TAG: ${{ inputs.version && format('v{0}', inputs.version) || needs.release-please.outputs.tag_name }}
+      VERSION: ${{ inputs.version || needs.release-please.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
+          ref: ${{ env.TAG }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -67,6 +79,8 @@ jobs:
 
   pages:
     needs: build
+    # release-please is skipped on a manual run, which would otherwise skip this too
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
