@@ -97,7 +97,7 @@ names are demo names; yours come from your config.
 
 | Thing | Notes |
 |---|---|
-| **LilyGO T-Deck Plus** or **T-Deck** | Built and tested on the T-Deck Plus. The original T-Deck has the same ESP32-S3, screen, keyboard, trackball, mic and speaker, so it should work, but I haven't tried one. If you do, [tell me](https://github.com/CavemanMakeDo/tdeck-agents/discussions). |
+| **LilyGO T-Deck Plus** or **T-Deck** | I run it on both, and it works the same on each. |
 | **microSD card** (optional) | Any size. It caches spoken replies and chimes; without one you get text-only replies. |
 | **A USB-C data cable** | Charge-only cables are the number one reason the web flasher "can't find" the deck. |
 | **A computer for the relay** | Linux or macOS with Python 3.10+, on the same network as the deck: a home server, a Raspberry Pi 4 or 5, or the box that runs your models. |
@@ -418,7 +418,7 @@ speech-to-text on an ESP32 is a fun way to spend a weekend and a terrible way to
 
 ## Contributing
 
-Bug reports, ideas, themes, PRs and "it works on my original T-Deck" reports are all welcome. Start with
+Bug reports, ideas, themes, PRs and hardware reports are all welcome. Start with
 [CONTRIBUTING.md](CONTRIBUTING.md). Commits follow [Conventional Commits](https://www.conventionalcommits.org)
 so [release-please](https://github.com/googleapis/release-please) can write the changelog. Building the
 firmware yourself is covered in [Building from source](docs/building.md).

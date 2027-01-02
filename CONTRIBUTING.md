@@ -8,7 +8,7 @@ You don't need to write code to help. Some of the most useful contributions are:
 | You could... | Where |
 |---|---|
 | Report something broken | [Bug report](https://github.com/CavemanMakeDo/tdeck-agents/issues/new?template=bug_report.yml) |
-| Tell me it works (or doesn't) on your deck, especially an **original T-Deck** | [Hardware report](https://github.com/CavemanMakeDo/tdeck-agents/issues/new?template=hardware_report.yml) |
+| Tell me it works (or doesn't) on your deck | [Hardware report](https://github.com/CavemanMakeDo/tdeck-agents/issues/new?template=hardware_report.yml) |
 | Share a backend recipe that worked: vLLM, LocalAI, some agent framework | [Show and tell](https://github.com/CavemanMakeDo/tdeck-agents/discussions/categories/show-and-tell), or a PR to [`docs/backends.md`](docs/backends.md) |
 | Pitch a feature | [Ideas](https://github.com/CavemanMakeDo/tdeck-agents/discussions/categories/ideas) first, then a [feature request](https://github.com/CavemanMakeDo/tdeck-agents/issues/new?template=feature_request.yml) |
 | Fix docs: a typo, a confusing step, a missing troubleshooting row | A PR straight to `docs/` |
