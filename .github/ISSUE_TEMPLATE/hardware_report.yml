@@ -1,5 +1,5 @@
 name: 📟 Hardware report
-description: Tell me how tdeck-agents runs on your deck, good or bad. Original T-Deck reports especially welcome.
+description: Tell me how tdeck-agents runs on your deck, good or bad.
 title: "hardware: "
 labels: ["hardware", "triage"]
 body:
