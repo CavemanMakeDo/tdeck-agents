@@ -48,6 +48,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install platformio "esptool>=5"
+      - name: Host tests (the parts that need no deck)
+        run: |
+          for t in firmware/test/test_*.cpp; do
+            g++ -std=c++17 -Wall -Werror -I firmware/include "$t" -o /tmp/host-test && /tmp/host-test || exit 1
+          done
       - run: pio run -d firmware -e tdeck
       - name: Merge into one image for the web flasher
         run: bash firmware/scripts/merge-bin.sh dist/tdeck-agents-dev.bin

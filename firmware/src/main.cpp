@@ -6,7 +6,7 @@
 // mDNS (or typed in); the deck shows a 6-digit code to approve with `tdeck-agents pair <code>`.
 // Controls: trackball left/right = agent, up/down = scroll, hold the trackball = talk (release to
 // send), short press = stop speech. Enter sends; Enter on an empty line opens Settings.
-// Commands: /new /again /mute /talk /vol N /wifi /settings. USB serial: show | set <key> <value> | mic | reboot.
+// Commands: /new /again /mute /talk /vol N /lock /wifi /settings. USB serial: show | set <key> <value> | mic | reboot.
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <Audio.h>
@@ -19,9 +19,12 @@
 #include <WiFi.h>
 #include <Wire.h>
 #include <driver/i2s.h>
+#include <mbedtls/md.h>
+#include <mbedtls/pkcs5.h>
 #include <vector>
 
 #include "es7210.h"
+#include "lock.h"
 #include "trackball.h"
 #include "version.h"
 
@@ -101,6 +104,12 @@ static volatile int speakMode = 1, brightness = 16, sleepIdx = 1, talkTo = 0, se
 static volatile bool pingOn = true, awaiting[MAX_AGENTS], expectAudio[MAX_AGENTS];
 static volatile uint32_t lastActivity = 0;
 static bool asleep = false;
+// optional lock: a salted hash of the PIN in NVS; locked at boot, when the screen sleeps and by /lock
+static bool lockOn = false, locked = false;
+static uint8_t lockSalt[16], lockHash[32];
+static int lockFails = 0;             // wrong tries in a row; in NVS, so a restart doesn't clear them
+static uint32_t lockWaitFrom = 0;     // the current wait started here
+static String lockInput, lockNote;
 static const uint32_t SLEEP_MS[4] = {30000, 60000, 300000, 0};
 static const char *SLEEP_NAMES[4] = {"30 s", "1 min", "5 min", "Never"};
 static const char *SPEAK_NAMES[3] = {"Off", "Voice msgs", "Always"};
@@ -309,8 +318,10 @@ static const int HEADER_H = 27, INPUT_TOP = 208, LINE_H = 19, BUBBLE_W = 252, PA
 
 static void splash(const String &line1, const String &line2);
 static void renderPairing();
+static void renderLock();
 
 static void render() {
+  if (locked) return renderLock();
   if (pairCode.length()) return renderPairing();
   if (nAgents == 0) {
     dirty = false;
@@ -475,8 +486,44 @@ static void renderPairing() {
   xSemaphoreGive(spiMx);
 }
 
+// ---------------------------------------------------------------- lock screen
+static uint32_t lockWaitLeft() {  // ms until the next try is allowed
+  uint32_t wait = lockWaitMs(lockFails), gone = millis() - lockWaitFrom;
+  return gone < wait ? wait - gone : 0;
+}
+
+static void renderLock() {
+  dirty = false;
+  paintBackground();
+  spr.drawRoundRect(150, 34, 20, 26, 9, C_CYAN);  // padlock: shackle, body, keyhole
+  spr.drawRoundRect(151, 35, 18, 24, 8, C_CYAN);
+  spr.fillRoundRect(143, 48, 34, 26, 5, C_CYAN);
+  spr.fillCircle(160, 59, 3, C_BG);
+  spr.fillRect(159, 60, 3, 7, C_BG);
+  text("Locked", 160, 84, C_CYAN, F_TITLE, TC_DATUM);
+  spr.fillRoundRect(60, 120, 200, 34, 12, C_BG2);
+  spr.drawRoundRect(60, 120, 200, 34, 12, blend(C_CYAN, C_BG2, 0.5f));
+  uint32_t left = lockWaitLeft();
+  int n = min((int)lockInput.length(), 14);  // enough dots to see typing; longer ones stop growing
+  if (n && !left)
+    for (int i = 0; i < n; i++) spr.fillCircle(160 - (n - 1) * 6 + i * 12, 137, 4, C_TEXT);
+  else
+    text(left ? "Wait" : "PIN or password", 160, 129, C_DIM, F_BODY, TC_DATUM);
+  String note = lockNote;
+  if (left) {
+    uint32_t sec = (left + 999) / 1000;
+    note = "Too many tries. Wait " + (sec >= 60 ? String(sec / 60) + "m " + String(sec % 60) + "s" : String(sec) + "s");
+  }
+  text(note.length() ? note : String("then Enter"), 160, 170, note.length() ? C_WARN : C_DIM, F_BODY, TC_DATUM);
+  drawWifi(276, 18);
+  drawBattery(293, 9);
+  xSemaphoreTake(spiMx, portMAX_DELAY);
+  spr.pushSprite(0, 0);
+  xSemaphoreGive(spiMx);
+}
+
 // ---------------------------------------------------------------- settings screen
-static const int N_ROWS = 11;
+static const int N_ROWS = 12;
 
 static String rowValue(int r) {
   switch (r) {
@@ -487,6 +534,7 @@ static String rowValue(int r) {
     case 4: return SLEEP_NAMES[sleepIdx];
     case 5: return String("Alt+B");  // the keyboard has its own switch
     case 6: return talkTo ? "By name" : "This tab";
+    case 11: return lockOn && !demoMode ? "On" : "Off";
     case 8: return relay.length() && !demoMode ? relay.substring(relay.indexOf("//") + 2) : String("auto (mDNS)");
     default: return "";
   }
@@ -499,6 +547,7 @@ static String rowLabel(int r) {
   if (r == 7) return nAgents ? String("New conversation with ") + NAME(cur) : String("New conversation");
   if (r == 8) return "Relay address";
   if (r == 9) return "Pair again";
+  if (r == 11) return "Lock screen";
   return "Change Wi-Fi";
 }
 
@@ -506,10 +555,10 @@ static void renderSettings() {
   dirty = false;
   uint16_t ac = nAgents ? COLOR(cur) : C_CYAN;
   paintBackground();
-  text("Settings", 12, 6, C_CYAN, F_TITLE);
-  text("Enter to close", 308, 10, C_DIM, F_BODY, TR_DATUM);
-  spr.drawFastHLine(0, 32, 320, blend(C_CYAN, C_BG, 0.12f));
-  const int top = 36, rh = 16;  // 11 rows at 17 px sat on the status line (#8)
+  text("Settings", 12, 3, C_CYAN, F_TITLE);
+  text("Enter to close", 308, 7, C_DIM, F_BODY, TR_DATUM);
+  spr.drawFastHLine(0, 27, 320, blend(C_CYAN, C_BG, 0.12f));
+  const int top = 29, rh = 16;  // 12 rows end at y = 221, just above the status line (#8)
   for (int r = 0; r < N_ROWS; r++) {
     int y = top + r * rh;
     bool sel = r == selRow;
@@ -517,15 +566,15 @@ static void renderSettings() {
       spr.fillRoundRect(4, y, 312, rh - 1, 8, blend(C_CYAN, C_BG, 0.14f));
       spr.drawRoundRect(4, y, 312, rh - 1, 8, blend(C_CYAN, C_BG, 0.45f));
     }
-    text(rowLabel(r), 14, y + 1, r >= 7 && r != 8 ? (sel ? ac : C_TEXT2) : C_TEXT, F_BODY);
+    text(rowLabel(r), 14, y + 1, r >= 7 && r != 8 && r != 11 ? (sel ? ac : C_TEXT2) : C_TEXT, F_BODY);
     if (r == 0 || r == 3) {  // slider
       int maxv = r == 0 ? 21 : 16, v = r == 0 ? volume : brightness, bx = 170, bw = 110;
       spr.fillRoundRect(bx, y + 6, bw, 6, 3, blend(C_CYAN, C_BG2, 0.15f));
       spr.fillRoundRect(bx, y + 6, max(6, bw * v / maxv), 6, 3, C_CYAN);
       text(rowValue(r), 308, y + 1, C_TEXT, F_BODY, TR_DATUM);
-    } else if (r < 7 || r == 8) {
+    } else if (r < 7 || r == 8 || r == 11) {
       String v = rowValue(r);
-      text(sel && r != 8 ? "< " + v + " >" : v, 308, y + 1, sel ? C_CYAN : C_TEXT2, F_BODY, TR_DATUM);
+      text(sel && r < 7 ? "< " + v + " >" : v, 308, y + 1, sel ? C_CYAN : C_TEXT2, F_BODY, TR_DATUM);
     }
   }
   char info[96];
@@ -603,6 +652,112 @@ static String promptLine(const String &title, const String &hint, bool secret, b
     } else if (k >= 0x20 && k < 0x7F) {
       v += k;
     }
+  }
+}
+
+// ---------------------------------------------------------------- lock: PIN check and setup
+static bool lockDerive(const String &pin, const uint8_t *salt, uint8_t *out) {  // PBKDF2-HMAC-SHA256
+  mbedtls_md_context_t md;
+  mbedtls_md_init(&md);
+  bool ok = mbedtls_md_setup(&md, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 1) == 0 &&
+            mbedtls_pkcs5_pbkdf2_hmac(&md, (const uint8_t *)pin.c_str(), pin.length(), salt, sizeof lockSalt, 4000,
+                                      sizeof lockHash, out) == 0;
+  mbedtls_md_free(&md);
+  return ok;
+}
+
+static void lockLoad() {  // at boot: a deck with a PIN starts locked
+  uint8_t rec[sizeof lockSalt + sizeof lockHash];
+  if (!prefs.isKey("lock")) return;
+  lockOn = locked = true;  // an unreadable record stays locked rather than falling open
+  if (prefs.getBytes("lock", rec, sizeof rec) == sizeof rec) {
+    memcpy(lockSalt, rec, sizeof lockSalt);
+    memcpy(lockHash, rec + sizeof lockSalt, sizeof lockHash);
+  }
+  lockFails = max(0, prefs.getInt("lockfails", 0));
+  lockWaitFrom = millis();
+}
+
+static void lockNow() {
+  if (!lockOn) return;
+  settingsOpen = false;
+  lockInput = lockNote = "";
+  locked = dirty = true;
+}
+
+static bool lockCheck(const String &pin) {
+  if (lockWaitLeft()) return false;
+  prefs.putInt("lockfails", ++lockFails);  // counted before the check: pulling the power saves no tries
+  lockWaitFrom = millis();
+  uint8_t h[sizeof lockHash];
+  if (!lockDerive(pin, lockSalt, h) || !lockSame(h, lockHash, sizeof h)) return false;
+  lockFails = 0;
+  prefs.putInt("lockfails", 0);
+  return true;
+}
+
+static void lockKey(char k) {  // a key on the lock screen
+  if (lockWaitLeft()) {
+    lockInput = "";
+  } else if (k == '\r' || k == '\n') {
+    if (!lockInput.length()) return;
+    if (demoMode || lockCheck(lockInput)) {
+      locked = false;
+      lockNote = "";
+    } else {
+      lockNote = "That's not it";
+    }
+    lockInput = "";
+  } else if (k == 8 || k == 127) {
+    if (lockInput.length()) lockInput.remove(lockInput.length() - 1);
+  } else if (k >= 0x20 && k < 0x7F && lockInput.length() < LOCK_MAX) {
+    lockInput += k;
+    lockNote = "";
+  }
+  dirty = true;
+}
+
+static void lockSetup() {  // Settings > Lock screen: set, change or turn off
+  if (demoMode) return;
+  if (lockOn) {
+    String old = promptLine("Current PIN or password", "type it, then Enter", true);
+    if (demoMode || !old.length()) return;
+    if (!lockCheck(old)) return lockNow();  // wrong: the lock screen takes over, with its waits
+  }
+  String title = lockOn ? "New PIN or password" : "Choose a PIN or password";
+  for (;;) {
+    String a = promptLine(title, lockOn ? "blank turns the lock off" : "4 to 32 characters (blank: cancel)", true);
+    if (demoMode) return;
+    if (!a.length()) {
+      if (lockOn) {
+        prefs.remove("lock");
+        prefs.remove("lockfails");
+        lockOn = false;
+      }
+      return;
+    }
+    if (!lockLengthOk(a.length())) {
+      title = "Use 4 to 32 characters";
+      continue;
+    }
+    String b = promptLine("Type it again", "to make sure", true);
+    if (demoMode) return;
+    if (a != b) {
+      title = "Those didn't match. Try again";
+      continue;
+    }
+    uint8_t rec[sizeof lockSalt + sizeof lockHash];
+    esp_fill_random(rec, sizeof lockSalt);
+    if (!lockDerive(a, rec, rec + sizeof lockSalt) || prefs.putBytes("lock", rec, sizeof rec) != sizeof rec) {
+      title = "Couldn't save it. Try again";
+      continue;
+    }
+    memcpy(lockSalt, rec, sizeof lockSalt);
+    memcpy(lockHash, rec + sizeof lockSalt, sizeof lockHash);
+    lockFails = 0;
+    prefs.putInt("lockfails", 0);
+    lockOn = true;
+    return;
   }
 }
 
@@ -1122,7 +1277,7 @@ static void audioTask(void *) {
 }
 
 // ---------------------------------------------------------------- demo scenes and screenshots
-// `demo chat|think|listen|settings|pair|splash` renders a canned scene (docs screenshots, UI work)
+// `demo chat|think|listen|settings|pair|lock|splash` renders a canned scene (docs screenshots, UI work)
 // and `screenshot` dumps the framebuffer: "SCREENSHOT 320 240 RGB565\n" + 153600 bytes + "\nEND\n".
 static void demoScene(const String &scene) {
   demoMode = true;
@@ -1145,6 +1300,9 @@ static void demoScene(const String &scene) {
   input = "";
   settingsOpen = false;
   pairCode = "";
+  locked = scene == "lock";
+  lockInput = locked ? "1234" : "";
+  lockNote = "";
   scrollBack = 0;
   xSemaphoreGive(dataMx);
   if (scene == "think") {
@@ -1226,6 +1384,7 @@ static void improvHandle(const uint8_t *p, int len) {
   const uint8_t *d = p + 9;
   uint8_t cmd = d[0];
   if (cmd == 0x01) {  // send Wi-Fi settings: [ssid_len ssid pass_len pass]
+    if (locked && ssid.length()) return improvError(0xFF);  // locked: only a deck without Wi-Fi takes it
     uint8_t sl = d[2];
     uint8_t pl = d[3 + sl];
     if (sl == 0 || sl > 32 || pl > 63 || 4 + sl + pl > d[1] + 2) return improvError(0x01);  // invalid RPC
@@ -1290,7 +1449,9 @@ static void serialCommands() {
     }
     line.trim();
     if (!line.length()) continue;
-    if (line.startsWith("set ")) {
+    if (locked && !demoMode && (line.startsWith("set ") || line.startsWith("demo") || line == "mic")) {
+      Serial.println("locked: enter the PIN on the deck first");
+    } else if (line.startsWith("set ")) {
       int sp = line.indexOf(' ', 4);
       String key = line.substring(4, sp < 0 ? line.length() : sp), val = sp < 0 ? "" : line.substring(sp + 1);
       if ((key == "pass" && val.length() > 63) || (key == "ssid" && val.length() > 32)) {
@@ -1414,6 +1575,7 @@ void setup() {
   brightness = constrain(prefs.getInt("bright", 16), 1, 16);
   sleepIdx = constrain(prefs.getInt("sleep", 1), 0, 3);
   talkTo = constrain(prefs.getInt("talkto", 0), 0, 1);
+  lockLoad();
   setBrightness(brightness);
   lastActivity = millis();
 
@@ -1434,7 +1596,7 @@ void setup() {
   WiFi.setAutoReconnect(true);
   if (!demoMode) {
     WiFi.begin(ssid.c_str(), pass.c_str());
-    splash("joining " + ssid, "");
+    splash(locked ? String("joining Wi-Fi") : "joining " + ssid, "");
     for (int i = 0; i < 40 && !WiFi.isConnected(); i++) {
       serialCommands();
       delay(250);
@@ -1472,6 +1634,9 @@ static void command(const String &c) {
     volume = constrain(c.substring(4).toInt(), 0, 21);
     prefs.putInt("vol", volume);
     addMsg(cur, 0, 's', "Volume " + String((int)volume) + " of 21.");
+  } else if (c == "/lock") {
+    if (lockOn) lockNow();
+    else addMsg(cur, 0, 's', "No PIN yet. Set one in Settings, Lock screen.");
   } else if (c == "/wifi") {
     prefs.remove("ssid");
     ESP.restart();
@@ -1479,7 +1644,7 @@ static void command(const String &c) {
     settingsOpen = true;
     dirty = true;
   } else {
-    addMsg(cur, 0, 's', "Enter on an empty line opens Settings. Commands: /new /again /mute /talk /vol N /wifi");
+    addMsg(cur, 0, 's', "Enter on an empty line opens Settings. Commands: /new /again /mute /talk /vol N /lock /wifi");
   }
 }
 
@@ -1548,6 +1713,9 @@ static void settingsPress() {
   } else if (selRow == 10) {
     prefs.remove("ssid");
     ESP.restart();
+  } else if (selRow == 11) {
+    lockSetup();
+    lastActivity = millis();  // typing in the prompts doesn't count as activity on its own
   } else {
     settingsAdjust(1);
   }
@@ -1579,12 +1747,31 @@ void loop() {
     setBrightness(brightness);
     dirty = true;
   }
-  if (!asleep && SLEEP_MS[sleepIdx] && millis() - lastActivity > SLEEP_MS[sleepIdx] && !settingsOpen) {
+  // Settings keeps the screen on, unless there's a lock to put up. Signed: a reply on the other core
+  // can move lastActivity past the millis() read here.
+  int32_t idle = (int32_t)(millis() - lastActivity);
+  if (!asleep && SLEEP_MS[sleepIdx] && idle > (int32_t)SLEEP_MS[sleepIdx] && (!settingsOpen || lockOn)) {
     asleep = true;
     setBrightness(0);
+    lockNow();
+    if (locked) render();  // in the dark, so waking never shows the chat first
   }
   if (asleep) {
     delay(30);
+    return;
+  }
+
+  if (locked) {
+    static uint32_t lastLockDraw = 0;
+    if (press) stopPlay = true;  // a tap still stops speech
+    if (k) lockKey(k);
+    if (millis() - lastLockDraw > 500) dirty = true;  // the countdown
+    if (dirty) {
+      lastLockDraw = millis();
+      render();
+    }
+    ballReleased();
+    delay(15);
     return;
   }
 

@@ -8,7 +8,6 @@ Vote with a :+1: or pitch something new in
 
 - [ ] More themes, chosen from the relay config or on the deck (Storm Noir stays the default)
 - [ ] Battery warnings and a charging indicator
-- [ ] Replay the last spoken reply
 
 **After that**
 
@@ -22,6 +21,8 @@ Vote with a :+1: or pitch something new in
 
 **Done**
 
+- [x] Optional lock screen with a PIN or password
+- [x] Replay the last spoken reply (`/again`)
 - [x] Chat with up to six agents, push-to-talk, spoken replies with per-agent chimes
 - [x] Browser flashing with Wi-Fi setup over Improv
 - [x] mDNS discovery and code pairing with revocable tokens

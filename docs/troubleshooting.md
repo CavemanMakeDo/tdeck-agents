@@ -15,6 +15,7 @@ Two tools do most of the work:
 | `[wifi] disconnected, reason 202` over serial | The access point refused the sign-in. It can do that with the right password too, for example after quick restarts | Wait: the deck tries again every 15 seconds. If it never joins, check the password. |
 | `err pass too long` over serial | Wi-Fi passwords max out at 63 characters | Check what's actually on your clipboard. (Ask me how I know.) |
 | Flashed fine, but the page never asked for Wi-Fi | You put the deck in download mode by hand (needed when coming from Meshtastic), so it restarted back into download mode instead of starting the firmware | Switch the deck off and on, then click **Connect** on the flasher page again and pick **Configure Wi-Fi**. Or type the Wi-Fi on the deck. |
+| Forgot the lock screen PIN | | Flash again with **erase** ticked, then set up Wi-Fi and pairing again. |
 | Stuck on the first screen after flashing | Old settings left by other firmware | Flash again with **erase** ticked. |
 
 ## Finding and pairing with the relay
