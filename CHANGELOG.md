@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.4](https://github.com/CavemanMakeDo/tdeck-agents/compare/v0.1.3...v0.1.4) (2027-01-02)
+
+
+### Features
+
+* **firmware:** add /again reply replay and un-crowd the Settings list ([#27](https://github.com/CavemanMakeDo/tdeck-agents/issues/27)) ([29dc69c](https://github.com/CavemanMakeDo/tdeck-agents/commit/29dc69c6c31df24e3c47b6504fb54d7bc1656d20))
+* **firmware:** add an optional lock screen ([#30](https://github.com/CavemanMakeDo/tdeck-agents/issues/30)) ([f065a03](https://github.com/CavemanMakeDo/tdeck-agents/commit/f065a03bb3981d3e535a8480b07e80f7eeec4500))
+* **firmware:** show battery percentage and warn when it is low ([#32](https://github.com/CavemanMakeDo/tdeck-agents/issues/32)) ([148e32c](https://github.com/CavemanMakeDo/tdeck-agents/commit/148e32c5f32abb0bd4c2c1b2627ab4fc42b41462))
+* **relay:** publish a Docker image on each release ([#31](https://github.com/CavemanMakeDo/tdeck-agents/issues/31)) ([e7c5f94](https://github.com/CavemanMakeDo/tdeck-agents/commit/e7c5f943d91daf5dec8d350dc4e6e4433496022b))
+
+
+### Bug Fixes
+
+* **firmware:** keep trying Wi-Fi after a refused sign-in ([#29](https://github.com/CavemanMakeDo/tdeck-agents/issues/29)) ([6371d91](https://github.com/CavemanMakeDo/tdeck-agents/commit/6371d91cf442dd4a29240f74b2cf3eb063ae84dd))
+
 ## [0.1.3](https://github.com/CavemanMakeDo/tdeck-agents/compare/v0.1.2...v0.1.3) (2026-12-27)
 
 
