@@ -1,0 +1,10 @@
+# Keep VCS, hardware, documentation, and local runtime state out of the image.
+.git
+firmware
+docs
+config.yaml
+**/config.yaml
+state
+state/
+**/state
+**/state/

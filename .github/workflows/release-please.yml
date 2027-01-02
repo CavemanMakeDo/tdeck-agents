@@ -3,13 +3,14 @@
 #   merge a PR to main        -> release-please opens/updates the release PR
 #   merge the release PR      -> tag vX.Y.Z + GitHub Release, then (below, chained in this workflow
 #                                because a Release made by GITHUB_TOKEN doesn't fire `release:`):
-#                                firmware + relay attached to the Release, the web flasher published
-#                                to GitHub Pages, and the relay to PyPI if vars.PYPI_PUBLISH == 'true'.
+#                                firmware + relay attached to the Release, the Docker image
+#                                ghcr.io/cavemanmakedo/tdeck-agents published to GHCR, the web flasher
+#                                published to GitHub Pages, and the relay to PyPI if vars.PYPI_PUBLISH == 'true'.
 #
 # Merge the release PR last and let this finish before merging anything that touches
 # .github/workflows/: GITHUB_TOKEN may not release a commit whose workflow files differ from main.
 # If that happens, create the release by hand, then run this workflow with its version to rebuild
-# the files and publish the web flasher.
+# the files and publish the web flasher and Docker image.
 name: release-please
 
 on:
@@ -76,6 +77,51 @@ jobs:
         with:
           name: relay-dist
           path: dist/*.whl
+
+  docker:
+    needs: [release-please, build]
+    # release-please is skipped on a manual run, which would otherwise skip this too
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ inputs.version && format('v{0}', inputs.version) || needs.release-please.outputs.tag_name }}
+      VERSION: ${{ inputs.version || needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - name: Set image tags
+        id: image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          latest_release="$(gh release view --json tagName --jq .tagName)"
+          {
+            echo 'tags<<TAGS'
+            echo "ghcr.io/cavemanmakedo/tdeck-agents:$VERSION"
+            if [ "$latest_release" = "v$VERSION" ]; then
+              echo "ghcr.io/cavemanmakedo/tdeck-agents:latest"
+            fi
+            echo TAGS
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.image.outputs.tags }}
+          labels: org.opencontainers.image.source=https://github.com/CavemanMakeDo/tdeck-agents
+          push: true
 
   pages:
     needs: build

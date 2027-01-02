@@ -16,7 +16,6 @@ Vote with a :+1: or pitch something new in
 - [ ] Offline message queue on the SD card
 - [ ] Touchscreen scrolling
 - [ ] Per-agent avatars
-- [ ] A Docker image on GHCR
 - [ ] PyPI releases (`pipx install tdeck-agents`)
 
 **Done**
@@ -27,3 +26,4 @@ Vote with a :+1: or pitch something new in
 - [x] Browser flashing with Wi-Fi setup over Improv
 - [x] mDNS discovery and code pairing with revocable tokens
 - [x] Setup wizard and `doctor` on the relay
+- [x] A Docker image on GHCR
