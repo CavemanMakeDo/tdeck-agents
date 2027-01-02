@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/CavemanMakeDo/tdeck-agents/compare/v0.1.4...v0.1.5) (2027-01-02)
+
+
+### Documentation
+
+* the original T-Deck works too ([#33](https://github.com/CavemanMakeDo/tdeck-agents/issues/33)) ([49bac69](https://github.com/CavemanMakeDo/tdeck-agents/commit/49bac6951cd42185d9f9d94cca4b856ae6e24581))
+
 ## [0.1.4](https://github.com/CavemanMakeDo/tdeck-agents/compare/v0.1.3...v0.1.4) (2027-01-02)
 
 
