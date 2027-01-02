@@ -762,12 +762,22 @@ static void fetchSounds() {  // once, cached on the SD card
     }
 }
 
-// A spoken reply: the agent's rising chime, the speech, the falling chime.
-static void playReply(int agent, const String &path) {
-  String in = soundPath(AID(agent) + "-in"), out = soundPath(AID(agent) + "-out");
+// A spoken reply: the agent's rising chime, the speech, the falling chime. Resolves the agent
+// under dataMx (pollTask can replace the agent list on the other core); false if it went away.
+static bool playReply(int agent, const String &path) {
+  String in, out;
+  xSemaphoreTake(dataMx, portMAX_DELAY);
+  bool valid = agent >= 0 && agent < nAgents;
+  if (valid) {
+    in = soundPath(AID(agent) + "-in");
+    out = soundPath(AID(agent) + "-out");
+  }
+  xSemaphoreGive(dataMx);
+  if (!valid) return false;
   if (fileExists(in)) playFile(in);
   playFile(path);
   if (fileExists(out)) playFile(out);
+  return true;
 }
 
 static void handleEvents(JsonArray evs, bool playAudio, std::vector<std::pair<int, uint32_t>> &audio) {
@@ -913,6 +923,7 @@ static bool loadAgents() {
     if (!deserializeJson(doc, h.getString())) {
       xSemaphoreTake(dataMx, portMAX_DELAY);
       agents.clear();
+      for (int i = 0; i < MAX_AGENTS; i++) lastReply[i] = "";  // the list changed: forget replay state
       for (JsonObject a : doc["agents"].as<JsonArray>()) {
         if ((int)agents.size() >= MAX_AGENTS) break;
         agents.push_back({String((const char *)(a["id"] | "")), String((const char *)(a["name"] | "")),
@@ -1423,14 +1434,13 @@ static void command(const String &c) {
     queueJob(new Job{JOB_NEW, cur, "", nullptr, 0, false});
   } else if (c == "/again") {
     String path;
-    xSemaphoreTake(dataMx, portMAX_DELAY);
-    path = lastReply[cur];
-    xSemaphoreGive(dataMx);
-    if (path.length() && fileExists(path)) {
-      playReply(cur, path);  // the same chime-and-speech sequence it arrived with
-    } else {
-      addMsg(cur, 0, 's', "Nothing to replay yet.");
+    if (nAgents && cur < nAgents) {  // unpaired or mid-reload: nothing to replay
+      xSemaphoreTake(dataMx, portMAX_DELAY);
+      path = lastReply[cur];
+      xSemaphoreGive(dataMx);
     }
+    bool played = path.length() && fileExists(path) && playReply(cur, path);
+    if (!played) addMsg(cur, 0, 's', "Nothing to replay yet.");
   } else if (c == "/mute") {
     speakMode = 0;
     prefs.putInt("speak", 0);
