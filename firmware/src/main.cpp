@@ -60,6 +60,7 @@ struct AgentInfo {
 static std::vector<AgentInfo> agents;  // from the relay's /v1/agents
 static volatile int nAgents = 0;
 static String hostname = "tdeck-agents";
+static volatile bool wifiBusy = false;    // a scan or new Wi-Fi settings: don't retry the old ones
 static volatile bool improvDone = false;  // Wi-Fi arrived from the web flasher
 static volatile bool demoMode = false;    // `demo <scene>` over serial: canned agents, no network
 static String pairCode;                // shown while waiting for `tdeck-agents pair <code>`
@@ -948,6 +949,14 @@ static void pollTask(void *) {
       continue;
     }
     if (!WiFi.isConnected()) {
+      // The core gives up after a refused sign-in (reason 202), which an access point can send even
+      // when the password is right. Keep trying, or the deck stays offline until a restart.
+      static uint32_t lastTry = 0;
+      if (ssid.length() && !wifiBusy && millis() - lastTry > 15000) {
+        lastTry = millis();
+        WiFi.disconnect();
+        WiFi.begin(ssid.c_str(), pass.c_str());
+      }
       delay(1000);
       continue;
     }
@@ -1224,12 +1233,17 @@ static void improvHandle(const uint8_t *p, int len) {
     for (int i = 0; i < sl; i++) newSsid += (char)d[3 + i];
     for (int i = 0; i < pl; i++) newPass += (char)d[4 + sl + i];
     improvState(0x03);  // provisioning
+    wifiBusy = true;
     WiFi.disconnect();
     WiFi.begin(newSsid.c_str(), newPass.c_str());
     for (int i = 0; i < 60 && !WiFi.isConnected(); i++) delay(250);
-    if (!WiFi.isConnected()) return improvError(0x03);  // unable to connect
+    if (!WiFi.isConnected()) {
+      wifiBusy = false;
+      return improvError(0x03);  // unable to connect
+    }
     ssid = newSsid;
     pass = newPass;
+    wifiBusy = false;
     prefs.putString("ssid", ssid);
     prefs.putString("pass", pass);
     improvDone = true;
@@ -1241,7 +1255,9 @@ static void improvHandle(const uint8_t *p, int len) {
   } else if (cmd == 0x03) {  // device info
     improvResult(0x03, {"tdeck-agents", TDECK_AGENTS_VERSION, "ESP32-S3", hostname});
   } else if (cmd == 0x04) {  // scan
+    wifiBusy = true;
     int n = WiFi.scanNetworks();
+    wifiBusy = false;
     for (int i = 0; i < n; i++)
       improvResult(0x04, {WiFi.SSID(i), String(WiFi.RSSI(i)), WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "NO" : "YES"});
     improvResult(0x04, {});
@@ -1300,7 +1316,9 @@ static void serialCommands() {
                     WiFi.localIP().toString().c_str(), ssid.c_str(), relay.c_str(),
                     token.length() ? "set" : "MISSING", micSlot, micSlots, (int)sdOk, (unsigned)ESP.getPsramSize());
     } else if (line == "scan") {
+      wifiBusy = true;
       int n = WiFi.scanNetworks();
+      wifiBusy = false;
       for (int i = 0; i < n; i++)
         Serial.printf("  %-24s ch%-3d %4d dBm %s\n", WiFi.SSID(i).c_str(), WiFi.channel(i), WiFi.RSSI(i),
                       WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "open" : "secured");
