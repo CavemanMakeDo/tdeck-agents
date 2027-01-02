@@ -23,6 +23,7 @@
 #include <mbedtls/pkcs5.h>
 #include <vector>
 
+#include "battery.h"
 #include "es7210.h"
 #include "lock.h"
 #include "trackball.h"
@@ -117,6 +118,7 @@ static volatile uint32_t lastSeq = 0;
 static String input, status = "", ssid, pass, relay, token;
 static volatile int tbUp, tbDown, tbLeft, tbRight;
 static int micSlots = 2, micSlot = 0;  // ES7210 TDM layout: verified with the "mic" serial command
+static BatteryMonitor batteryMonitor;
 
 // ---------------------------------------------------------------- helpers
 static String asciiOnly(const String &in) {
@@ -187,10 +189,18 @@ static void addMsg(int agent, uint32_t seq, char role, const String &text) {
   xSemaphoreGive(dataMx);
 }
 
-static int batteryPct() {
-  uint32_t mv = analogReadMilliVolts(PIN_BAT_ADC) * 2;
-  int p = (int)((mv - 3300) * 100 / (4150 - 3300));
-  return constrain(p, 0, 100);
+static int batteryPct() { return batteryMonitor.percent(); }
+
+static void sampleBattery() {
+  static uint32_t lastSample = 0;
+  static bool haveSample = false;
+  uint32_t now = millis();
+  if (haveSample && now - lastSample < 1000) return;
+  haveSample = true;
+  lastSample = now;
+  int mv = analogReadMilliVolts(PIN_BAT_ADC) * 2;
+  if (batteryMonitor.update(mv) && !demoMode)
+    addMsg(cur, 0, 's', String("Battery low: ") + String(batteryPct()) + "%. Time to charge.");
 }
 
 static String url(const String &path) { return relay + path; }
@@ -578,10 +588,10 @@ static void renderSettings() {
     }
   }
   char info[96];
-  snprintf(info, sizeof info, "%s  %d dBm  %.2f V  %s", WiFi.isConnected() ? WiFi.localIP().toString().c_str() : "offline",
-           WiFi.isConnected() ? WiFi.RSSI() : 0, analogReadMilliVolts(PIN_BAT_ADC) * 2 / 1000.0,
+  snprintf(info, sizeof info, "%s  %d dBm  %d%%  %s", WiFi.isConnected() ? WiFi.localIP().toString().c_str() : "offline",
+           WiFi.isConnected() ? WiFi.RSSI() : 0, batteryPct(),
            historyLoaded ? "relay ok" : "relay ?");
-  if (demoMode) snprintf(info, sizeof info, "192.168.1.42  -48 dBm  4.12 V  relay ok");  // no real network in shots
+  if (demoMode) snprintf(info, sizeof info, "192.168.1.42  -48 dBm  96%%  relay ok");  // no real network in shots
   text(info, 160, 222, C_DIM, F_BODY, TC_DATUM);
   xSemaphoreTake(spiMx, portMAX_DELAY);
   spr.pushSprite(0, 0);
@@ -1473,6 +1483,7 @@ static void serialCommands() {
       }
     } else if (line == "show") {
       Serial.printf("wifi status=%d rssi=%d mac=%s\n", (int)WiFi.status(), WiFi.RSSI(), WiFi.macAddress().c_str());
+      Serial.printf("battery=%d%% %d mV\n", batteryPct(), batteryMonitor.millivolts());
       Serial.printf("host=%s ip=%s ssid=%s relay=%s token=%s mic=%d/%d sd=%d psram=%u\n", hostname.c_str(),
                     WiFi.localIP().toString().c_str(), ssid.c_str(), relay.c_str(),
                     token.length() ? "set" : "MISSING", micSlot, micSlots, (int)sdOk, (unsigned)ESP.getPsramSize());
@@ -1527,6 +1538,7 @@ void setup() {
   spiMx = xSemaphoreCreateMutex();
   jobQ = xQueueCreate(16, sizeof(Job *));
   playQ = xQueueCreate(8, sizeof(char *));
+  sampleBattery();
 
   // SD first, at LilyGO's 800 kHz: started after the display at 4 MHz, the panel stopped updating.
   sdOk = SD.begin(PIN_SD_CS, SPI, 800000U);
@@ -1724,6 +1736,7 @@ static void settingsPress() {
 static bool anyInput(int l, int r, int u, int d, char k, bool press) { return l || r || u || d || k || press; }
 
 void loop() {
+  sampleBattery();
   serialCommands();
   int l = tbLeft, r = tbRight, u = tbUp, d = tbDown;
   tbLeft = tbRight = tbUp = tbDown = 0;

@@ -36,6 +36,11 @@ a "thinking" bubble pulses in its colour.
 
 Settings are kept on the deck across restarts.
 
+The Settings status line shows an estimated battery percentage (`show` over USB serial adds
+the voltage). At 15% the deck posts
+one *Battery low* message in the chat, and won't again until it has charged past 25%. While it's plugged in,
+the reading is the charging voltage, so it shows 100% early.
+
 ## Commands
 
 `/new` new conversation · `/again` replay the last spoken reply · `/mute` voice replies off ·

@@ -7,7 +7,7 @@ Vote with a :+1: or pitch something new in
 **Next up**
 
 - [ ] More themes, chosen from the relay config or on the deck (Storm Noir stays the default)
-- [ ] Battery warnings and a charging indicator
+- [ ] A charging indicator
 
 **After that**
 
@@ -27,3 +27,4 @@ Vote with a :+1: or pitch something new in
 - [x] mDNS discovery and code pairing with revocable tokens
 - [x] Setup wizard and `doctor` on the relay
 - [x] A Docker image on GHCR
+- [x] Battery percentage and a low-battery warning
