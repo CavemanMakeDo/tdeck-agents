@@ -6,7 +6,7 @@
 // mDNS (or typed in); the deck shows a 6-digit code to approve with `tdeck-agents pair <code>`.
 // Controls: trackball left/right = agent, up/down = scroll, hold the trackball = talk (release to
 // send), short press = stop speech. Enter sends; Enter on an empty line opens Settings.
-// Commands: /new /mute /talk /vol N /wifi /settings. USB serial: show | set <key> <value> | mic | reboot.
+// Commands: /new /again /mute /talk /vol N /wifi /settings. USB serial: show | set <key> <value> | mic | reboot.
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <Audio.h>
@@ -90,6 +90,7 @@ static SemaphoreHandle_t dataMx, spiMx;
 static QueueHandle_t jobQ, playQ;
 static std::vector<Msg> msgs[MAX_AGENTS];
 static bool unread[MAX_AGENTS];
+static String lastReply[MAX_AGENTS];  // most recent spoken reply per agent, for /again
 static volatile int cur = 0, scrollBack = 0;
 static volatile bool dirty = true, sdOk = false, historyLoaded = false, settingsOpen = false;
 static volatile int volume = 18, pending = 0;
@@ -507,7 +508,7 @@ static void renderSettings() {
   text("Settings", 12, 6, C_CYAN, F_TITLE);
   text("Enter to close", 308, 10, C_DIM, F_BODY, TR_DATUM);
   spr.drawFastHLine(0, 32, 320, blend(C_CYAN, C_BG, 0.12f));
-  const int top = 36, rh = 17;
+  const int top = 36, rh = 16;  // 11 rows at 17 px sat on the status line (#8)
   for (int r = 0; r < N_ROWS; r++) {
     int y = top + r * rh;
     bool sel = r == selRow;
@@ -761,6 +762,24 @@ static void fetchSounds() {  // once, cached on the SD card
     }
 }
 
+// A spoken reply: the agent's rising chime, the speech, the falling chime. Resolves the agent
+// under dataMx (pollTask can replace the agent list on the other core); false if it went away.
+static bool playReply(int agent, const String &path) {
+  String in, out;
+  xSemaphoreTake(dataMx, portMAX_DELAY);
+  bool valid = agent >= 0 && agent < nAgents;
+  if (valid) {
+    in = soundPath(AID(agent) + "-in");
+    out = soundPath(AID(agent) + "-out");
+  }
+  xSemaphoreGive(dataMx);
+  if (!valid) return false;
+  if (fileExists(in)) playFile(in);
+  playFile(path);
+  if (fileExists(out)) playFile(out);
+  return true;
+}
+
 static void handleEvents(JsonArray evs, bool playAudio, std::vector<std::pair<int, uint32_t>> &audio) {
   if (demoMode) return;  // a request that was in flight when the demo started
   for (JsonObject e : evs) {
@@ -904,6 +923,7 @@ static bool loadAgents() {
     if (!deserializeJson(doc, h.getString())) {
       xSemaphoreTake(dataMx, portMAX_DELAY);
       agents.clear();
+      for (int i = 0; i < MAX_AGENTS; i++) lastReply[i] = "";  // the list changed: forget replay state
       for (JsonObject a : doc["agents"].as<JsonArray>()) {
         if ((int)agents.size() >= MAX_AGENTS) break;
         agents.push_back({String((const char *)(a["id"] | "")), String((const char *)(a["name"] | "")),
@@ -989,10 +1009,10 @@ static void pollTask(void *) {
       String path;
       expectAudio[a.first] = false;
       if (speakMode != 0 && fetchAudio(a.second, path)) {  // rising chime, speech, falling chime
-        String in = soundPath(AID(a.first) + "-in"), out = soundPath(AID(a.first) + "-out");
-        if (fileExists(in)) playFile(in);
-        playFile(path);
-        if (fileExists(out)) playFile(out);
+        playReply(a.first, path);
+        xSemaphoreTake(dataMx, portMAX_DELAY);
+        lastReply[a.first] = path;  // /again replays this
+        xSemaphoreGive(dataMx);
       }
     }
   }
@@ -1412,6 +1432,15 @@ void setup() {
 static void command(const String &c) {
   if (c == "/new") {
     queueJob(new Job{JOB_NEW, cur, "", nullptr, 0, false});
+  } else if (c == "/again") {
+    String path;
+    if (nAgents && cur < nAgents) {  // unpaired or mid-reload: nothing to replay
+      xSemaphoreTake(dataMx, portMAX_DELAY);
+      path = lastReply[cur];
+      xSemaphoreGive(dataMx);
+    }
+    bool played = path.length() && fileExists(path) && playReply(cur, path);
+    if (!played) addMsg(cur, 0, 's', "Nothing to replay yet.");
   } else if (c == "/mute") {
     speakMode = 0;
     prefs.putInt("speak", 0);
@@ -1432,7 +1461,7 @@ static void command(const String &c) {
     settingsOpen = true;
     dirty = true;
   } else {
-    addMsg(cur, 0, 's', "Enter on an empty line opens Settings. Commands: /new /mute /talk /vol N /wifi");
+    addMsg(cur, 0, 's', "Enter on an empty line opens Settings. Commands: /new /again /mute /talk /vol N /wifi");
   }
 }
 
