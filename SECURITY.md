@@ -21,3 +21,6 @@ not in public issues. You'll get a reply as soon as the maintainer can look at i
   deck never sees them.
 - The deck stores your Wi-Fi password and its token in its own flash (NVS). Anyone with the device and a
   USB cable can read them, so treat a lost deck like a lost key: revoke it.
+- The optional lock screen stops someone who picks the deck up from using it. It is not encryption: the
+  flash can still be read or erased over USB. The PIN itself is stored only as a salted PBKDF2 hash, but
+  a short PIN can be guessed from a copy of the flash, so don't reuse one that matters.

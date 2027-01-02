@@ -32,13 +32,34 @@ a "thinking" bubble pulses in its colour.
 | Relay address | Blank = find it over mDNS |
 | Pair again | Asks for a new pairing code |
 | Change Wi-Fi | Restarts into Wi-Fi setup |
+| Lock screen | Off · On. Press to set, change or turn off a PIN or password |
 
 Settings are kept on the deck across restarts.
 
 ## Commands
 
 `/new` new conversation · `/again` replay the last spoken reply · `/mute` voice replies off ·
-`/talk` voice replies always · `/vol 0-21` · `/wifi` · `/settings`.
+`/talk` voice replies always · `/vol 0-21` · `/lock` lock now · `/wifi` · `/settings`.
+
+## The lock screen
+
+Off until you set it: **Settings → Lock screen**, then a PIN or password of 4 to 32 characters, twice.
+From then on the deck locks when it starts, when the screen goes to sleep, and when you type `/lock`.
+With **Screen sleep** on *Never*, only a restart or `/lock` locks it.
+
+![The lock screen](images/lock.png)
+
+- **Wrong tries:** after five in a row you wait 30 seconds, doubling with each wrong one up to 15 minutes.
+  Restarting doesn't reset the count.
+- **While it's locked:** a new reply wakes the screen but isn't shown. A spoken reply you were waiting for
+  still plays out loud; tap the trackball to stop it.
+- **Change it or turn it off:** same Settings row. It asks for the current PIN first; leave the new one
+  blank to turn the lock off.
+- **Forgot it?** Flash the deck again from the web flasher with **erase** ticked. That also clears Wi-Fi and
+  pairing, so you set those up again.
+
+It keeps people who pick up the deck out of your chats and agents. It doesn't encrypt anything: see
+[SECURITY.md](https://github.com/CavemanMakeDo/tdeck-agents/blob/main/SECURITY.md).
 
 ## The SD card
 
