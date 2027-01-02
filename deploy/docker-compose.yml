@@ -2,9 +2,11 @@
 # Put config.yaml in ./config (set state_dir: /data in it). network_mode host lets mDNS reach the deck.
 services:
   tdeck-agents:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
+    image: ghcr.io/cavemanmakedo/tdeck-agents:latest
+    # To build locally, comment out the image and uncomment:
+    # build:
+    #   context: ..
+    #   dockerfile: deploy/Dockerfile
     network_mode: host
     volumes:
       - ./config:/config
